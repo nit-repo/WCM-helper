@@ -7,7 +7,7 @@
   <title>WCM Helper</title>
   <!-- Hidden until app.js has checked the sign-in (when a backend is set),
        so the tool never flashes up before bouncing to login.html. -->
-  <script src="gate.js?v=2026-12-04a"></script>
+  <script src="gate.js?v=2026-12-04b"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%231450F5'><rect x='1' y='6' width='6' height='20'/><rect x='9' y='6' width='6' height='20'/><rect x='17' y='6' width='6' height='20'/><rect x='25' y='6' width='6' height='20'/></g></svg>">
 
   <!-- Zero external requests: no CDN, no analytics. Both faces are
@@ -494,6 +494,16 @@
 
     .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
     .table-wrap { overflow-x: auto; }
+    ol.scan-steps { margin: 0 0 12px; padding-left: 20px; font-size: 14px; }
+    ol.scan-steps li { margin: 2px 0; }
+    details.scan-item { border-bottom: 1px solid var(--hairline); padding: 8px 0; font-size: 14px; }
+    details.scan-item summary { cursor: pointer; }
+    details.scan-item summary .count { color: var(--black-60); font-size: 13px; }
+    ul.scan-rows { list-style: none; margin: 6px 0 0; padding: 0 0 0 16px; font-size: 13px; }
+    ul.scan-rows li { padding: 3px 0; }
+    ul.scan-rows .meta, table.crawl .meta { color: var(--black-60); }
+    button.linkish { background: none; border: none; padding: 0; font: inherit; color: var(--kone-blue); cursor: pointer; text-align: left; word-break: break-all; }
+    button.linkish:hover { text-decoration: underline; }
     table.crawl { width: 100%; border-collapse: collapse; font-size: 13px; }
     table.crawl th { text-align: left; font-family: var(--font-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; font-weight: 400; color: var(--black-60); padding: 6px 8px; border-bottom: 1px solid var(--black-20); white-space: nowrap; }
     table.crawl td { padding: 7px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
@@ -552,6 +562,7 @@
       <span class="tab-indicator" aria-hidden="true"></span>
       <button class="tab" id="tab-analyse" role="tab" aria-selected="true" type="button">Analyse</button>
       <button class="tab" id="tab-qa" role="tab" aria-selected="false" type="button">QA</button>
+      <button class="tab" id="tab-scan" role="tab" aria-selected="false" type="button">Site scan</button>
     </nav>
     <button class="signout" id="signout-btn" type="button" hidden>Sign out</button>
   </aside>
@@ -657,6 +668,21 @@
         <p class="hint" id="page-hint">Nothing leaves the browser. The tool cannot fetch the page itself, so paste or upload it — or <a href="bookmarklet.html">install the bookmarklet</a>: open the page above, click the bookmarklet on it, and it lands here without touching this tab or the brief.</p>
       </section>
 
+      <section class="card" id="scan-input" hidden>
+        <h3>Site scan</h3>
+        <p>A whole site behind sign-in, such as the AEM test site, checked for links that go nowhere: cards whose "Learn more" lost its link on publish, links to pages that are gone, internal content paths, and links the sitemap does not list.</p>
+        <ol class="scan-steps">
+          <li>Install the scanner from the <a href="site-scan.html">Site scan page</a>.</li>
+          <li>Run it on the site, signed in. It reads the sitemap and every page, GET only, and downloads one file.</li>
+          <li>Import that file here.</li>
+        </ol>
+        <div class="input-actions">
+          <button id="scan-import-btn" class="btn-primary" type="button">Import scan file</button>
+          <input type="file" id="scan-file" accept=".json,application/json" hidden>
+        </div>
+        <p class="hint">The file is read in this browser and judged with QA's own checks. Nothing is uploaded.</p>
+      </section>
+
       <section class="card" id="brief-card">
       <h3 id="brief-heading">Brief</h3>
       <textarea id="brief" placeholder="Paste the brief here — a ticket, an email, a spreadsheet of URLs, a page of copy."></textarea>
@@ -710,18 +736,19 @@
        entry belonging to the old one. app.js reads the same value back out of
        its own src and shows it in the sidebar, so there is one string to bump
        and what it displays is necessarily the file that is running. -->
-  <script src="brief.js?v=2026-12-04a"></script>
-  <script src="engine.js?v=2026-12-04a"></script>
-  <script src="compare.js?v=2026-12-04a"></script>
-  <script src="readers.js?v=2026-12-04a"></script>
-  <script src="filler.js?v=2026-12-04a"></script>
-  <script src="page-model.js?v=2026-12-04a"></script>
-  <script src="mock-page.js?v=2026-12-04a"></script>
-  <script src="linkmatch.js?v=2026-12-04a"></script>
-  <script src="proof.js?v=2026-12-04a"></script>
-  <script src="qa.js?v=2026-12-04a"></script>
-  <script src="backend-client.js?v=2026-12-04a"></script>
-  <script src="app.js?v=2026-12-04a"></script>
+  <script src="brief.js?v=2026-12-04b"></script>
+  <script src="engine.js?v=2026-12-04b"></script>
+  <script src="compare.js?v=2026-12-04b"></script>
+  <script src="readers.js?v=2026-12-04b"></script>
+  <script src="filler.js?v=2026-12-04b"></script>
+  <script src="page-model.js?v=2026-12-04b"></script>
+  <script src="mock-page.js?v=2026-12-04b"></script>
+  <script src="linkmatch.js?v=2026-12-04b"></script>
+  <script src="proof.js?v=2026-12-04b"></script>
+  <script src="qa.js?v=2026-12-04b"></script>
+  <script src="sitescan.js?v=2026-12-04b"></script>
+  <script src="backend-client.js?v=2026-12-04b"></script>
+  <script src="app.js?v=2026-12-04b"></script>
 </body>
 
 </html>

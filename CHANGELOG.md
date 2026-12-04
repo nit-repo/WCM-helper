@@ -2,6 +2,19 @@
 
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
+## 2026-12-04b — Site scan: link integrity across a whole site behind sign-in
+
+- **Site scan** (`site-scan.html`): a scanner to run in your signed-in tab on a site the tool cannot fetch, such as the AEM test site. It installs as a bookmarklet, or as code to paste into the console.
+  - It reads the sitemap, every page in it, and each same-site page they link to.
+  - It sends GET requests to that site only, and downloads one file.
+- **Site scan tab:** imports that file and judges each page with QA's own checks. The report groups:
+  - cards that link nowhere, by card;
+  - links to pages that are gone (404), by target;
+  - internal paths, by URL;
+  - links the sitemap does not list.
+
+  Any page opens its full QA report. The report exports as CSV and JSON.
+
 ## 2026-12-04a — Link integrity, one page at a time
 
 What unpublishing leaves behind on the pages that linked to it, under Hyperlinks.

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WCM Helper — Site scan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%231450F5'><rect x='1' y='6' width='6' height='20'/><rect x='9' y='6' width='6' height='20'/><rect x='17' y='6' width='6' height='20'/><rect x='25' y='6' width='6' height='20'/></g></svg>">
+
+  <!-- Zero external requests: no CDN, no analytics. Same KONE design
+       system as index.html — flat, solid, sharp; 8px only on cards and
+       controls; ALL-CAPS KONE Information carries the blue. -->
+  <style>
+    @font-face {
+      font-family: 'KONE Information';
+      src: url('assets/fonts/KONE_Information.ttf') format('truetype');
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      --kone-blue: #1450F5;
+      --blue-80: #4373F7;
+      --white: #FFFFFF;
+      --black: #141414;
+      --sand: #F3EEE6;
+      --black-60: #727272;
+      --black-40: #A1A1A1;
+      --black-20: #D0D0D0;
+      --hairline: #E6E6E6;
+      --bg-blue: #F3F6FE;
+      --font-primary: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-secondary: 'KONE Information', Inter, system-ui, Arial, sans-serif;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0; min-height: 100vh;
+      background: var(--white); color: var(--black);
+      font-family: var(--font-primary);
+      font-size: 15px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell { max-width: 820px; }
+
+    header.navbar {
+      background: var(--kone-blue); color: var(--white);
+      padding: 20px 32px; display: flex; align-items: center; gap: 16px;
+    }
+    header.navbar img { height: 22px; width: auto; display: block; }
+    header.navbar h1 { font-size: 18px; margin: 0; font-weight: 400; letter-spacing: -0.005em; }
+    header.navbar p {
+      font-family: var(--font-secondary); text-transform: uppercase; letter-spacing: 0.08em;
+      font-size: 11px; margin: 3px 0 0; opacity: 0.85;
+    }
+
+    main { padding: 32px; }
+
+    p { margin: 0 0 14px; }
+    a { color: var(--kone-blue); }
+
+    ol.steps { list-style: none; padding: 0; margin: 20px 0; }
+    ol.steps > li {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 14px 0; border-bottom: 1px solid var(--hairline);
+    }
+    ol.steps > li:last-child { border-bottom: none; }
+    .chip-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      flex: none; width: 24px; height: 24px; border-radius: var(--radius-sm);
+      background: var(--kone-blue); color: var(--white);
+      font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    .step-body p { margin: 0; }
+    .step-body p.detail { margin-top: 4px; font-size: 13px; color: var(--black-60); }
+
+    .bookmarklet-row {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      background: var(--sand); border-radius: var(--radius-md);
+      padding: 18px 20px; margin: 20px 0;
+    }
+    a#scan-link {
+      font-family: var(--font-primary); font-size: 14px; font-weight: 600; text-decoration: none;
+      background: var(--kone-blue); color: var(--white);
+      padding: 9px 18px; border-radius: var(--radius-md);
+      cursor: grab; white-space: nowrap;
+    }
+    a#scan-link:hover { background: var(--blue-80); }
+    .bookmarklet-row p { margin: 0; font-size: 13px; color: var(--black-60); }
+
+    .note {
+      font-size: 13px; margin: 20px 0 0; padding: 12px 14px;
+      border-radius: var(--radius-md); background: var(--sand);
+    }
+    code {
+      background: var(--sand); padding: 1px 6px; border-radius: var(--radius-sm);
+      font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  
+    textarea#scan-code {
+      width: 100%; min-height: 140px; margin: 10px 0 0; padding: 10px 12px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--black);
+      border: 1px solid var(--black-20); border-radius: var(--radius-md); background: var(--white); resize: vertical;
+    }
+    button.copy {
+      margin-top: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      background: var(--white); color: var(--kone-blue); border: 1px solid var(--kone-blue);
+      border-radius: var(--radius-md); padding: 6px 16px;
+    }
+    button.copy:hover { background: var(--bg-blue); }
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+    <header class="navbar">
+      <img src="assets/brand/kone-logo-white.svg" alt="KONE" width="118" height="22">
+      <div>
+        <h1>Site scan</h1>
+        <p>Check a whole site behind sign-in for links that go nowhere</p>
+      </div>
+    </header>
+
+    <main>
+      <p>The AEM test site is behind Microsoft sign-in, so WCM Helper cannot fetch it. The Site scan runs in your own signed-in tab on that site instead. It reads the site's sitemap, then every page in it, two at a time, then each page those pages link to, once. It only sends GET requests to that site, with your sign-in. Nothing is sent anywhere else: the result is one JSON file, downloaded to your computer, which you import in WCM Helper.</p>
+
+      <ol class="steps">
+        <li>
+          <span class="chip-num">1</span>
+          <div class="step-body">
+            <p>Drag this link to your bookmarks bar:</p>
+            <div class="bookmarklet-row">
+              <a href="#" id="scan-link">WCM Helper site scan</a>
+              <p>Drag, don't click. Clicking it here does nothing useful.</p>
+            </div>
+            <p class="detail">If your browser will not run it on the site, use the console instead: copy the code below, open the site, press F12, choose Console, paste it and press Enter.</p>
+            <textarea id="scan-code" readonly spellcheck="false" aria-label="Site scan code">Loading…</textarea>
+            <button type="button" class="copy" id="scan-copy">Copy the code</button>
+          </div>
+        </li>
+        <li>
+          <span class="chip-num">2</span>
+          <div class="step-body">
+            <p>Open any page of the site, signed in, and click the bookmark.</p>
+            <p class="detail">It asks which sitemap to read and suggests one from the page you are on: on <code>/en-mo/…</code> it suggests <code>/content/frontlines/mo/en.sitemap.xml</code>. A box in the corner shows progress. Stop keeps what was read so far.</p>
+          </div>
+        </li>
+        <li>
+          <span class="chip-num">3</span>
+          <div class="step-body">
+            <p>When it finishes, a file named <code>wcm-site-scan-….json</code> downloads. In WCM Helper, open the <strong>Site scan</strong> tab and import it.</p>
+            <p class="detail">The report groups what it found: cards whose "Learn more" goes nowhere, links to pages that answer 404, internal content paths, and links the sitemap does not list.</p>
+          </div>
+        </li>
+      </ol>
+
+      <p class="note">A few hundred pages take a few minutes and make a file of a few megabytes. The file holds each page's HTML without scripts, styles and images' size lists, including copy that may not be public yet, so keep it where you keep other pre-release material.</p>
+
+      <p><a href="index.html">&larr; Back to WCM Helper</a></p>
+    </main>
+  </div>
+
+  <script src="site-scan.js?v=2026-12-04b"></script>
+</body>
+
+</html>

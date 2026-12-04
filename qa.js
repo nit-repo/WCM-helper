@@ -1138,7 +1138,10 @@
       // Where each of the page's links sits, resolved against the same base
       // the link check uses — kept on the result, so statuses checked later
       // (a crawl's link pass) can be placed too.
-      var linkBase = (options.live && options.live.finalUrl) || page.canonical || null;
+      // options.baseUrl: where the HTML was actually read from, when that is not
+      // the live fetch (a Site scan reads a page on the test site, whose
+      // canonical may name the live host).
+      var linkBase = options.baseUrl || (options.live && options.live.finalUrl) || page.canonical || null;
       var places = null;
       function linkPlacesOf() {
         if (!places) places = linkPlaces(html, linkBase, comparer.modules(html), comparer.moduleLabel);

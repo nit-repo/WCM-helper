@@ -50,6 +50,26 @@ Metadata always shows what the page carries — title, `og:title`, description, 
 
 A preview build is read as one. `noindex` is expected there and stays silent; links to preview hosts are expected too, and QA says to run it on the live page rather than flagging each one.
 
+### Site scan: a whole site behind sign-in
+
+The AEM test site is behind Microsoft sign-in, so neither the tool nor its backend can fetch it. The **Site scan** runs in your own signed-in tab instead, and the **Site scan** tab judges what it read.
+
+1. **Install** the scanner from [site-scan.html](site-scan.html). You can drag it to the bookmarks bar, or copy its code into the browser console if the site will not run a bookmarklet.
+2. **Run it** on any page of the site, signed in.
+   - It asks which sitemap to read and suggests one from the page's path: on `/en-mo/…` it suggests `/content/frontlines/mo/en.sitemap.xml`.
+   - It reads every page the sitemap lists, two at a time, then each same-site page those pages link to, once, for its status.
+   - It sends GET requests to that site only, with your sign-in, and sends nothing anywhere else.
+   - Stop keeps what was read so far.
+   - It downloads one JSON file. Each page is kept without scripts, styles, SVG and image size lists, so a few hundred pages make a few megabytes. The file can hold unpublished copy.
+   - The scanner (`site-scan-snippet.js`) only collects. Every rule is QA's own.
+3. **Import** the file in the **Site scan** tab. Each page goes through QA's checks, using the scan's sitemap and the statuses of the pages it links to. The report groups:
+   - **Cards that link nowhere** (fix), by card: heading and link text, then the pages it is on, with area and teaser ID. The test site has dropped these cards' links, so where each one pointed cannot be read from it. To name a card's removed target, paste that page and its author HTML into QA.
+   - **Links to pages that are gone** (fix), by the page they point to (404 or 410), then source page.
+   - **Internal paths** (fix), by URL. An internal path that also answers 404 is listed here only.
+   - **Links the sitemap does not list** (check), by path. A link that answers 404 is listed under gone pages instead.
+
+   Pages that did not answer 200 are listed as not read. Click any page for its full QA report: the link checks hold, while checks that read scripts do not, since the scan removed them. The report exports as CSV (a row per finding) and JSON (the groups, without page HTML).
+
 ### Live URL and crawl
 
 With the backend deployed (see [The backend](#the-backend)), QA has three sources instead of one — **Pasted page**, **Live URL** and **Crawl sites**. The backend only ever *fetches*; every page is still judged here in the browser, by the same checks as a pasted one, so there is one rulebook.
@@ -316,9 +336,12 @@ Assets now live in Adobe DAM whichever CMS serves the page, so a `adobecqms.net`
 ## Structure
 
 ```
-index.html                    UI, two tabs — Analyse, QA
+index.html                    UI, three tabs — Analyse, QA, Site scan
 login.html, login.js          the password page, once a backend is configured
 bookmarklet.html, .js         the bookmarklet's install page
+site-scan.html, .js           the Site scan's install page: a bookmarklet and the same code for the console
+site-scan-snippet.js          the Site scan itself, run on a site behind sign-in: reads, never judges
+sitescan.js                   a Site scan file judged page by page with qa.js, then grouped across the site
 gate.js                       hides the tool until the sign-in is checked
 app.js                        renders what the modules return — no analysis of its own
 backend-client.js             the browser's one way to the backend: sign-in, fetch, crawl, link status

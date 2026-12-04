@@ -122,6 +122,27 @@ function fakeSites(req, res) {
     return html(page('Page | KONE Belgique', '<h1>BE</h1>', canonical('https://www.kone.be' + url), 'fr'));
   }
 
+  // The AEM test site (prod-corp-publish.kone.com), for the Site scan. It is
+  // behind sign-in for real; here it is open. Its sitemap lists pages by
+  // content path, as AEM's does. The elevator-upgrades page carries the
+  // real Macao dead card; its header link to an experience fragment, the
+  // link to a removed page and the contact page are MADE UP.
+  if (host === 'prod-corp-publish.kone.com') {
+    const MO = '/content/frontlines/mo/en';
+    if (url === MO + '.sitemap.xml') {
+      return send(200, 'application/xml', sitemapXml(host, [MO + '/modernization/elevator-modernization/elevator-upgrades.html', MO + '/contact.html']));
+    }
+    const short = url.indexOf(MO + '/') === 0 ? '/en-mo/' + url.slice(MO.length + 1) : url;
+    const header = '<header class="kone-header"><a href="' + MO.replace('frontlines', 'experience-fragments/frontlines') + '/site/header/master.html">MO - EN</a></header>';
+    if (short === '/en-mo/modernization/elevator-modernization/elevator-upgrades.html') {
+      return html(fixture('kone-mo-test-dead-card.html')
+        .replace('<body>', '<body>' + header)
+        .replace('<h1>Elevator upgrades</h1>', '<h1>Elevator upgrades</h1><p><a href="/en-mo/maintenance-service/elevator-maintenance.html">Elevator maintenance</a> · <a href="/en-mo/contact.html">Contact us</a></p>'));
+    }
+    if (short === '/en-mo/contact.html') return html(page('Contact | KONE Macao', '<h1>Contact</h1><p>Call us.</p>', canonical('https://prod-corp-publish.kone.com/en-mo/contact.html'), 'en'));
+    return send(404, 'text/html', 'not found');
+  }
+
   send(404, 'text/plain', 'unknown host');
 }
 
