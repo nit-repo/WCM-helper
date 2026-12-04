@@ -7,7 +7,7 @@
   <title>WCM Helper</title>
   <!-- Hidden until app.js has checked the sign-in (when a backend is set),
        so the tool never flashes up before bouncing to login.html. -->
-  <script src="gate.js?v=2026-11-11a"></script>
+  <script src="gate.js?v=2026-12-04a"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%231450F5'><rect x='1' y='6' width='6' height='20'/><rect x='9' y='6' width='6' height='20'/><rect x='17' y='6' width='6' height='20'/><rect x='25' y='6' width='6' height='20'/></g></svg>">
 
   <!-- Zero external requests: no CDN, no analytics. Both faces are
@@ -638,6 +638,14 @@
             <input type="file" id="sitemap-file" accept=".xml,.txt,.csv" hidden>
           </div>
         </details>
+        <details class="sitemap-box" id="author-box">
+          <summary>Author HTML for link integrity — <span id="author-status">none</span></summary>
+          <p class="hint">Optional. The same page from AEM author, opened with View as published, then View Source. QA matches its cards to this page's by teaser ID, and names the link each dead card lost on publish. It stays in this browser, like the page.</p>
+          <textarea class="short" id="author-html" placeholder="Paste the author page's source here — View as published, View Source, select all, paste."></textarea>
+          <div class="input-actions">
+            <button id="author-clear-btn" class="btn-ghost" type="button">Clear</button>
+          </div>
+        </details>
         <label class="opt" id="page-sitemap-opt"><input type="checkbox" id="page-sitemap-links" checked> Link suggestions — read the site's full sitemap, so the page's report judges its links and suggests destinations</label>
         <div class="input-actions">
           <button id="qa-btn" class="btn-primary" type="button" disabled>Run QA</button>
@@ -702,18 +710,18 @@
        entry belonging to the old one. app.js reads the same value back out of
        its own src and shows it in the sidebar, so there is one string to bump
        and what it displays is necessarily the file that is running. -->
-  <script src="brief.js?v=2026-11-11a"></script>
-  <script src="engine.js?v=2026-11-11a"></script>
-  <script src="compare.js?v=2026-11-11a"></script>
-  <script src="readers.js?v=2026-11-11a"></script>
-  <script src="filler.js?v=2026-11-11a"></script>
-  <script src="page-model.js?v=2026-11-11a"></script>
-  <script src="mock-page.js?v=2026-11-11a"></script>
-  <script src="linkmatch.js?v=2026-11-11a"></script>
-  <script src="proof.js?v=2026-11-11a"></script>
-  <script src="qa.js?v=2026-11-11a"></script>
-  <script src="backend-client.js?v=2026-11-11a"></script>
-  <script src="app.js?v=2026-11-11a"></script>
+  <script src="brief.js?v=2026-12-04a"></script>
+  <script src="engine.js?v=2026-12-04a"></script>
+  <script src="compare.js?v=2026-12-04a"></script>
+  <script src="readers.js?v=2026-12-04a"></script>
+  <script src="filler.js?v=2026-12-04a"></script>
+  <script src="page-model.js?v=2026-12-04a"></script>
+  <script src="mock-page.js?v=2026-12-04a"></script>
+  <script src="linkmatch.js?v=2026-12-04a"></script>
+  <script src="proof.js?v=2026-12-04a"></script>
+  <script src="qa.js?v=2026-12-04a"></script>
+  <script src="backend-client.js?v=2026-12-04a"></script>
+  <script src="app.js?v=2026-12-04a"></script>
 </body>
 
 </html>

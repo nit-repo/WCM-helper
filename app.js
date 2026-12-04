@@ -99,6 +99,9 @@
     sitemapBox: document.getElementById('sitemap-box'),
     sitemapStatus: document.getElementById('sitemap-status'),
     sitemapText: document.getElementById('sitemap-text'),
+    authorHtml: document.getElementById('author-html'),
+    authorStatus: document.getElementById('author-status'),
+    authorClear: document.getElementById('author-clear-btn'),
     sitemapFetch: document.getElementById('sitemap-fetch-btn'),
     sitemapUpload: document.getElementById('sitemap-upload-btn'),
     sitemapClear: document.getElementById('sitemap-clear-btn'),
@@ -407,6 +410,11 @@
   el.sitemapUpload.addEventListener('click', function () { el.sitemapFile.click(); });
   el.sitemapClear.addEventListener('click', function () { el.sitemapText.value = ''; updateSitemapStatus(); });
   el.sitemapText.addEventListener('input', updateSitemapStatus);
+  function updateAuthorStatus() {
+    el.authorStatus.textContent = el.authorHtml.value.trim() ? 'pasted' : 'none';
+  }
+  el.authorHtml.addEventListener('input', updateAuthorStatus);
+  el.authorClear.addEventListener('click', function () { el.authorHtml.value = ''; updateAuthorStatus(); });
 
   // "Link suggestions" — one option per QA source, ticked by default and
   // remembered per source in this browser. Off, no sitemap is read for that
@@ -801,6 +809,7 @@
       if (d.moduleHeading) refs.push(d.moduleHeading);
       if (d.componentId) refs.push(d.componentId);
       if (d.anchor) refs.push(d.anchor);
+      if (d.teaserId) refs.push(d.teaserId);
       if (refs.length) lines += '<p class="dev-ref">' + esc(refs.join('  ·  ')) + '</p>';
       // Labelled by where the expectation came from, finding by finding: one
       // card can hold both a brief's expectation and a config's.
@@ -931,7 +940,8 @@
     var options = {
       brief: brief, workTypeId: analysis && analysis.workType.id,
       live: state.liveHtml === html ? state.live : null,
-      links: state.linksHtml === html ? state.links : null
+      links: state.linksHtml === html ? state.links : null,
+      authorHtml: el.authorHtml.value.trim() || null
     };
     // Link suggestions off: no sitemap is read, fetched or pasted — unless
     // the Summary's Fetch sitemap button asked for one for this page.
@@ -1077,11 +1087,14 @@
       factLine('Market', f.market ? esc(f.market) : '<i>could not be determined</i>') +
       factLine('Language', lang) +
       formFactLine(f) +
+      (f.authorCompared ? factLine('Author HTML', f.authorCompared.teasers + ' card' + (f.authorCompared.teasers === 1 ? '' : 's') +
+        ' read — dead cards are matched to them by teaser ID') : '') +
       liveFactLines(f) + linkCheckLine(f, opts));
 
-    var tally = r.breaks + r.checks
+    var tally = (r.breaks + r.checks
       ? '<p class="tally"><b>' + r.breaks + '</b> to fix, <b>' + r.checks + '</b> to check by eye.</p>'
-      : '<p class="coverage ok">Nothing to fix on this page from the checks QA runs.</p>';
+      : '<p class="coverage ok">Nothing to fix on this page from the checks QA runs.</p>') +
+      (opts.back ? '' : '<div class="input-actions"><button type="button" class="btn-ghost" id="qa-export-json">Export findings (JSON)</button></div>');
 
     var c = r.comparison;
     var region = '<p class="region-note">Read the page content from: ' + esc(r.regionVia || 'the page body') +
@@ -1364,6 +1377,7 @@
     if (fsb) { fsb.disabled = true; fsb.textContent = 'Fetching…'; summaryFetchSitemap(); }
     if (e.target.closest('#crawl-back') && state.crawl) { state.crawl.open = null; renderCrawl(); }
     if (e.target.closest('#crawl-csv')) exportCrawlCsv();
+    if (e.target.closest('#qa-export-json') && state.lastQa) exportFindingsJson(state.lastQa);
     var row = e.target.closest('tr[data-row]');
     if (row && state.crawl) openCrawlRow(Number(row.getAttribute('data-row')));
     var filter = e.target.closest('[data-filter]');
@@ -2257,6 +2271,44 @@
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'wcm-crawl-' + new Date(crawl.started).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  // The QA report's findings as JSON, for a ticket or a spreadsheet: the
+  // page, the build and the date, then every finding with where it sits.
+  // Built and saved here; nothing is sent anywhere.
+  function findingsJson(r) {
+    var findings = [];
+    r.categories.forEach(function (c) {
+      c.deviations.forEach(function (d) {
+        findings.push({
+          category: c.label, field: d.field || null, severity: d.severity === 'check' ? 'check' : 'fix',
+          area: d.area || null, where: d.where || null,
+          cardHeading: d.heading || null, linkText: d.linkText || null, teaserId: d.teaserId || null,
+          target: d.target || null, href: d.href || null,
+          found: d.found || null, expected: d.expected || null, note: d.note || null
+        });
+      });
+    });
+    return {
+      tool: 'WCM Helper', build: BUILD, exportedAt: new Date().toISOString(),
+      page: r.facts.canonical || null, pageTitle: r.facts.pageTitle || null, environment: r.facts.environment.label,
+      authorCompared: !!r.facts.authorCompared,
+      summary: findings.length ? { fix: r.breaks, check: r.checks } : 'No deviations',
+      findings: findings
+    };
+  }
+
+  function exportFindingsJson(r) {
+    var data = findingsJson(r);
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    var slug = String(r.facts.canonical || 'page').replace(/^https?:\/\/[^/]+/, '').replace(/\.html?$/, '')
+      .replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(-60) || 'page';
+    a.download = 'wcm-findings-' + slug + '-' + data.exportedAt.slice(0, 16).replace(/[:T]/g, '-') + '.json';
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);

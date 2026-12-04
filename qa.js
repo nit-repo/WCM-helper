@@ -79,6 +79,9 @@
     if (!host) return { id: 'unknown', label: 'Unknown', why: 'the page carries no canonical URL' };
     if (/^preview(-[a-z]+)?\./.test(host)) return { id: 'tridion-preview', label: 'Tridion preview', why: 'canonical is on ' + host };
     if (/(^|[.-])author[.-]|adobeaemcloud/.test(host)) return { id: 'aem-author', label: 'AEM author preview', why: 'canonical is on ' + host };
+    // KONE's AEM test site: published, but behind sign-in, and not the live
+    // site — so "Production" rules (noindex is a defect) do not apply.
+    if (/(^|[.-])publish\./.test(host)) return { id: 'aem-publish-test', label: 'AEM publish (test site)', why: 'canonical is on ' + host };
     return { id: 'production', label: 'Production', why: 'canonical is on ' + host };
   }
 
@@ -882,7 +885,9 @@
       var where = (mod ? moduleLabel(mod) : landEl ? landmarkOf(landEl) : 'Page body') +
         (itemEl ? ' › ' + itemEl.item.noun + ' ' + itemEl.item.ordinal : '') +
         (title ? ' — "' + clipTitle(title) + '"' : '') + (hidden ? ' (hidden)' : '');
-      return { where: where, hidden: hidden, anchor: mod && mod.id ? '#' + mod.id : null };
+      var land = landEl ? landmarkOf(landEl) : null;
+      return { where: where, hidden: hidden, anchor: mod && mod.id ? '#' + mod.id : null,
+        area: land === 'Footer' ? 'footer' : land === 'Header' || land === 'Navigation' ? 'header' : 'body' };
     }
 
     return {
@@ -935,6 +940,122 @@
       out.push(f);
     });
     return out;
+  }
+
+  // ─── LINK INTEGRITY ──────────────────────────────────────────────────────
+  // What unpublishing leaves behind on the pages that linked to it. AEM drops
+  // a link to an unpublished page on publish and keeps its words, so a card
+  // still says "Learn more" and goes nowhere — no crawler sees that, because
+  // there is no broken link, only a missing one.
+
+  // Where a link points, as the path under the site root: the part an
+  // author and a reader share. /content/frontlines/<folder>/<lang>/a/b.html
+  // (author) and /<lang>-<cc>/a/b.html (publish) both become a/b — so the
+  // author folder name is never needed, and never shown.
+  function siteRelative(href) {
+    var s = String(href || '').trim();
+    var path = s.replace(/^(?:https?:)?\/\/[^/?#]*/i, '').replace(/[?#][\s\S]*$/, '');
+    var m = /^\/content\/frontlines\/[^/]+\/[^/]+\/(.+)$/i.exec(path) ||
+      /^\/[a-z]{2}-[a-z]{2}\/(.+)$/i.exec(path);
+    var rest = m ? m[1] : path.replace(/^\/+/, '');
+    return rest.replace(/\.html?$/i, '').replace(/\/+$/, '') || s;
+  }
+
+  function teaserKey(t) { return t.id ? 'id:' + t.id : t.heading ? 'h:' + t.heading.toLowerCase() : null; }
+
+  // One finding per card whose "Learn more" leads nowhere, with what author
+  // links it to when the author HTML is given; and each card author links
+  // that this page does not carry at all.
+  function teaserFindings(page, authorPage, html, authorHtml, placesOf) {
+    var out = [];
+    var mine = (page.teasers || []);
+    var theirs = authorPage ? (authorPage.teasers || []).filter(function (t) { return t.kind === 'teaser'; }) : [];
+    var byKey = {};
+    theirs.forEach(function (t) { var k = teaserKey(t); if (k && !byKey[k]) byKey[k] = t; });
+    var dead = mine.filter(function (t) { return t.dead; });
+    var places = placesOf(html, dead.map(function (t) { return t.moreAt != null ? t.moreAt : t.at; }));
+    dead.forEach(function (t, i) {
+      var author = t.kind === 'teaser' && teaserKey(t) ? byKey[teaserKey(t)] : null;
+      var target = author && author.href ? siteRelative(author.href) : null;
+      var words = t.linkText ? '"' + t.linkText + '"' : 'An arrow';
+      var f = { category: 'links', severity: 'break', field: 'Dead CTA',
+        found: t.kind === 'arrow' ? words + ' beside an arrow' : words + ' on the card "' + (t.heading || t.id || 'untitled') + '"',
+        where: places[i].where, area: places[i].area,
+        heading: t.heading || null, linkText: t.linkText || null, teaserId: t.id || null, href: null, target: target };
+      if (t.kind === 'arrow') {
+        f.note = 'a decorative arrow with no link around it — it looks like a link and goes nowhere';
+      } else if (target) {
+        f.expected = target + ' (the link on author)';
+        f.note = 'author links this card to ' + target + '; the link was dropped on publish — usually because that page is ' +
+          'unpublished. Publish it, or relink or remove the card';
+      } else if (author) {
+        f.note = 'the card has no link on author either — add one, or remove its "' + (t.linkText || 'more') + '" row';
+      } else {
+        f.note = (t.hrefless ? 'the card\'s link has no destination (an <a> with no href)' : 'the card shows its link text and arrow but links nowhere') +
+          ' — AEM drops a link on publish when the page it points to is not published. Add the author HTML to see where it went';
+      }
+      out.push(f);
+    });
+
+    // A linked card on author that this page does not carry at all.
+    if (authorPage) {
+      var here = {};
+      mine.forEach(function (t) { var k = teaserKey(t); if (k) here[k] = true; });
+      var missing = theirs.filter(function (t) { return t.href && teaserKey(t) && !here[teaserKey(t)]; });
+      var aPlaces = placesOf(authorHtml, missing.map(function (t) { return t.moreAt != null ? t.moreAt : t.at; }));
+      missing.forEach(function (t, i) {
+        var target = siteRelative(t.href);
+        out.push({ category: 'links', severity: 'break', field: 'Link dropped on publish',
+          found: 'the card "' + (t.heading || t.id) + '"', expected: target + ' (the link on author)',
+          note: 'author has this card, linking to ' + target + ', and this page does not — check it was not dropped on publish',
+          where: 'On author: ' + aPlaces[i].where, area: aPlaces[i].area,
+          heading: t.heading || null, linkText: t.linkText || null, teaserId: t.id || null, href: null, target: target });
+      });
+    }
+    return out;
+  }
+
+  var LOCALE_URL_RE = /(?:https?:)?\/\/[^\s"'<>,\\\]}]+|\/content\/[^\s"'<>,\\\]}]+/gi;
+
+  // Every place a published page can send a visitor to an AEM content path:
+  // its links, header and footer included; its hreflang alternates; and the
+  // language selector's data-locales list. No other data-* attribute: those
+  // carry component settings (an htmlPath, a model URL), not destinations.
+  function internalPathFindings(html, facts, isInternal, placesOf) {
+    var scan = String(html).replace(/<!--[\s\S]*?-->|<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      function (m) { return m.replace(/[^\n]/g, ' '); });
+    var found = [], m, re = /<(a|link)\b[^>]*>/gi;
+    while ((m = re.exec(scan)) !== null) {
+      var tag = m[1].toLowerCase();
+      if (tag === 'link' && !(/\brel\s*=\s*["']?alternate/i.test(m[0]) && /\shreflang\s*=/i.test(m[0]))) continue;
+      var href = attr(m[0], 'href');
+      if (href && isInternal(decodeText(href))) found.push({ url: decodeText(href).trim(), at: m.index, via: tag === 'a' ? '<a>' : 'hreflang' });
+    }
+    var lre = /\sdata-locales\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+    while ((m = lre.exec(scan)) !== null) {
+      var value = decodeText(m[1] !== undefined ? m[1] : m[2]).replace(/\\\//g, '/');
+      var u;
+      LOCALE_URL_RE.lastIndex = 0;
+      while ((u = LOCALE_URL_RE.exec(value)) !== null) {
+        if (isInternal(u[0])) found.push({ url: u[0], at: m.index, via: 'data-locales' });
+      }
+    }
+    if (!found.length) return [];
+    if (facts.environment.id === 'aem-author' || facts.environment.id === 'tridion-preview') {
+      return [{ category: 'links', severity: 'check', field: 'Internal path',
+        found: found.length + ' AEM content path' + (found.length === 1 ? '' : 's'),
+        note: 'this is a ' + facts.environment.label + ' build, so content paths are expected — run QA on the published page to catch any that leak' }];
+    }
+    var seen = {}, unique = found.filter(function (f) { if (seen[f.url]) return false; seen[f.url] = true; return true; });
+    var places = placesOf(html, unique.map(function (f) { return f.at; }));
+    return unique.map(function (f, i) {
+      var head = f.via === 'hreflang';
+      return { category: 'links', severity: 'break', field: 'Internal path', found: f.url, href: f.url,
+        where: head ? 'Page head (hreflang alternate)' : (f.via === 'data-locales' ? 'Language selector (data-locales) — ' : '') + places[i].where,
+        area: head ? 'head' : places[i].area,
+        note: 'an AEM content path or author URL on the published page — a visitor gets a 404 or a sign-in page. ' +
+          'Link to the page\'s public address instead' };
+    });
   }
 
   function create(config) {
@@ -1080,6 +1201,8 @@
         c.deviations.forEach(function (d) {
           // QA counts H1s its own way (document-wide, visible only) below.
           if (c.id === 'metadata' && d.field === 'H1') return;
+          // And internal paths over the whole page, header and footer included.
+          if (d.rule === 'internal-path') return;
           target.deviations.push(d);
         });
         if (compared && c.ledger) target.ledger = c.ledger;
@@ -1092,7 +1215,18 @@
       var reportedUrls = {};
       (byId.links.deviations || []).forEach(function (d) { if (d.found) reportedUrls[d.found] = true; });
 
-      var findings = []
+      // Link integrity: cards left with no link, and AEM content paths, read
+      // over the whole page. options.authorHtml (optional) is the same page
+      // from author ("View as published"), to say where a dropped link went.
+      function placesOf(h, offsets) { return placesAt(h, offsets, comparer.modules(h), comparer.moduleLabel); }
+      var authorHtml = String(options.authorHtml || '').trim();
+      var authorPage = authorHtml ? comparer.readPage(authorHtml) : null;
+      var integrity = teaserFindings(page, authorPage, html, authorHtml, placesOf)
+        .concat(internalPathFindings(html, facts, comparer.internalPath, placesOf));
+      integrity.forEach(function (f) { if (f.href) reportedUrls[f.href] = true; });
+      facts.authorCompared = authorPage ? { teasers: (authorPage.teasers || []).filter(function (t) { return t.kind === 'teaser'; }).length } : null;
+
+      var findings = integrity
         .concat(robotsFindings(facts, page))
         .concat(titleFindings(page, normalise))
         .concat(leakageFindings(html, facts, qaCfg, reportedUrls))
@@ -1149,6 +1283,7 @@
         if (f.found) d.found = f.found;
         if (f.where) d.where = f.where;
         if (f.anchor) d.anchor = f.anchor;
+        ['area', 'heading', 'linkText', 'teaserId', 'target', 'href'].forEach(function (k) { if (f[k]) d[k] = f[k]; });
         if (f.known) known.push(d);
         else byId[f.category].deviations.push(d);
       });
@@ -1190,6 +1325,25 @@
           'only an empty Tridion field can be caught, and this page carries no component field markers — so nothing here was checked.';
       }
 
+      // Not in the sitemap: a link the site's own sitemap does not list may
+      // go to an unpublished page. A check, not a fix — a new page can be
+      // live before the sitemap catches up.
+      var audit = buildAudit(html, page, facts, options.sitemap);
+      if (audit && audit.sitemap) {
+        var placed2 = linkPlacesOf(), seenSm = {};
+        audit.links.forEach(function (row) {
+          if (row.reason !== 'the sitemap does not list this path' || seenSm[row.href] || reportedUrls[row.href]) return;
+          seenSm[row.href] = true;
+          var d = { severity: 'check', field: 'Not in sitemap', found: row.href, href: row.href,
+            note: 'the sitemap does not list ' + row.target + ' — the page may be unpublished, or new and not in the sitemap yet. Open it to check' };
+          if (row.text && row.text !== '(no label)') d.linkText = row.text;
+          if (row.context && row.context.heading) d.heading = row.context.heading;
+          var at = placed2[absHref(row.href, linkBase)] || [];
+          if (at.length) { d.where = at.map(function (p) { return p.where; }).join('  ·  '); d.area = at[0].area; }
+          byId.links.deviations.push(d);
+        });
+      }
+
       var categories = CATEGORIES.map(function (c) {
         var cat = byId[c[0]];
         cat.deviations.sort(function (a, b) {
@@ -1204,7 +1358,6 @@
         c.deviations.forEach(function (d) { if (d.severity === 'check') checks++; else breaks++; });
       });
 
-      var audit = buildAudit(html, page, facts, options.sitemap);
       if (audit) attachSuggestions(byId.links, audit.links);
 
       return {

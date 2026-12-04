@@ -2,6 +2,17 @@
 
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
+## 2026-12-04a — Link integrity, one page at a time
+
+What unpublishing leaves behind on the pages that linked to it, under Hyperlinks.
+
+- **Dead CTA** (fix): a teaser card whose "Learn more" and arrow link nowhere, because AEM dropped the link on publish. It names the card's heading, link text, teaser ID and area. A decorative arrow with no link around it is caught too. Found on the KONE Macao test site.
+- **Author HTML**, optional, in the Page card: cards are matched by teaser ID, and a dead card names the link it lost (`maintenance-service/digital-communication-tools`). A linked card on author that the page lacks is **Link dropped on publish** (fix).
+- **Internal path** (fix): AEM content paths and author URLs over the whole page, header, footer, hreflang and the language selector included. `/content/dam/` assets and `jcr:content` endpoints are no longer flagged.
+- **Not in sitemap** (check): now counted under Hyperlinks, not only in the Summary. Sitemaps listing `/content/frontlines/<cc>/<lang>/` paths are read as `/<lang>-<cc>/`.
+- **AEM publish (test site)** environment for `prod-corp-publish.kone.com`.
+- **Export findings (JSON)** on every QA report.
+
 ## 2026-11-11a — Safety net: automatic tests, browser tests, security headers
 
 Nothing changes in what the tool reports.

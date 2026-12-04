@@ -117,6 +117,17 @@
   }
   function clip(s) { s = String(s || ''); return s.length > 60 ? s.slice(0, 57).replace(/\s+\S*$/, '') + '…' : s; }
 
+  // An AEM sitemap can list pages by their content path
+  // (/content/frontlines/mo/en/a/b.html) where the site serves them short
+  // (/en-mo/a/b.html). Read the short form, or every page's language prefix
+  // reads as "content" and every real link as missing it. us/en ↔ /en-us,
+  // in/en ↔ /en-in, mo/en ↔ /en-mo; a folder such as us-temp keeps its
+  // country code.
+  function publishedForm(url) {
+    return String(url).replace(/^((?:https?:)?\/\/[^/?#]*)?\/content\/frontlines\/([a-z]{2})(?:[-_][a-z0-9-]*)?\/([a-z]{2})(?=[/.?#]|$)/i,
+      function (all, origin, cc, lang) { return (origin || '') + '/' + lang.toLowerCase() + '-' + cc.toLowerCase(); });
+  }
+
   function siteHost(host) { return String(host || '').replace(/^(www|preview(-[a-z]+)?)\./, ''); }
 
   function create(options) {
@@ -132,6 +143,7 @@
       meta = meta || {};
       var entries = [], byPath = {}, firstSegs = {}, sections = {};
       (urls || []).forEach(function (url) {
+        url = publishedForm(url);
         var path = pathOf(url);
         if (byPath[path]) return;
         var segs = path.split('/').filter(Boolean);
