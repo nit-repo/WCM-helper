@@ -185,6 +185,161 @@
     return patterns.some(function (p) { return text.indexOf(String(p).toLowerCase()) !== -1; });
   }
 
+  // ─── INTERNAL PATHS ──────────────────────────────────────────────────────
+  // An AEM content path (/content/frontlines/…, /content/experience-fragments/…)
+  // or an author-host URL on a published page: a visitor gets a 404, or a
+  // sign-in page, and the link exposes the repository layout. Not every
+  // /content/ path is one: the DAM serves real assets from /content/dam/,
+  // client libraries come from /etc.clientlibs/, and a jcr:content or
+  // _jcr_content path is a component's own endpoint (a form's action, a
+  // model.json) rather than a page a visitor is sent to.
+  function internalPath(url) {
+    var s = String(url == null ? '' : url).trim();
+    if (!s) return false;
+    var host = /^(?:https?:)?\/\/([^/?#]*)/i.exec(s);
+    if (host && /author|adobeaemcloud/i.test(host[1])) return true;
+    var path = s.replace(/^(?:https?:)?\/\/[^/?#]*/i, '').replace(/[?#][\s\S]*$/, '');
+    if (!/^\/content\//i.test(path)) return false;
+    if (/^\/content\/dam\//i.test(path) || /\/etc\.clientlibs\//i.test(path) ||
+        /jcr:content|_jcr_content/i.test(path) || path.indexOf(':') !== -1) return false;
+    return true;
+  }
+
+  // ─── TEASER CARDS ────────────────────────────────────────────────────────
+  // An AEM teaser card ends in a "Learn more" with an arrow. Published, it is
+  // wrapped in a link:
+  //
+  //   <div class="cmp-teaser__more"><a class="cmp-teaser__link" href="/en-us/…">
+  //     <div class="cmp-teaser__more--inner"><p>Learn more</p><span aria-hidden="true"><button …arrow-right…>
+  //
+  // When the page it pointed to is unpublished, AEM's link checker strips
+  // the <a> on publish and keeps everything inside it: the card still says
+  // "Learn more" and still shows the arrow, and nothing happens on a click.
+  // No crawler sees it — there is no broken link, only a missing one. Read
+  // by structure, not by the words, so it works in every language. Offsets
+  // are into the whole page, header and footer included.
+
+  // hasClass (a whole class token) is declared with the form readers below.
+
+  function blankInert(html) {
+    return String(html).replace(/<!--[\s\S]*?-->|<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      function (m) { return m.replace(/[^\n]/g, ' '); });
+  }
+
+  function realHref(href) {
+    return !!href && href !== '#' && !/^javascript:/i.test(href);
+  }
+
+  // Every element whose class list carries cls (as a whole token), with
+  // where it opens and closes.
+  function elementsWithClass(html, cls, from, to) {
+    var out = [], re = /<([a-z][a-z0-9]*)\b[^>]*>/gi, m;
+    re.lastIndex = from || 0;
+    var stop = to == null ? html.length : to;
+    while ((m = re.exec(html)) !== null && m.index < stop) {
+      if (m[0].indexOf(cls) === -1 || !hasClass(m[0], cls)) continue;
+      var name = m[1].toLowerCase();
+      var end = VOID_TAG_RE.test(m[0]) ? m.index + m[0].length : elementEnd(html, name, m.index);
+      out.push({ name: name, tag: m[0], start: m.index, innerStart: m.index + m[0].length, end: end });
+    }
+    return out;
+  }
+
+  function innerOf(html, el) {
+    var close = html.lastIndexOf('</', el.end - 1);
+    return html.slice(el.innerStart, close > el.innerStart ? close : el.end);
+  }
+
+  var ARROW_RE = /<button\b[^>]*\bkone-icon-button--icon-arrow-right\b[^>]*>/gi;
+  var BLOCK_OPEN_RE = /<(div|p|span|li)\b[^>]*>/gi;
+
+  function teasersIn(html) {
+    var scan = blankInert(html);
+    var anchors = [], am, are = /<a\b[^>]*>/gi;
+    while ((am = are.exec(scan)) !== null) {
+      var href = attr(am[0], 'href');
+      anchors.push({ start: am.index, end: elementEnd(scan, 'a', am.index), href: href, real: realHref(href) });
+    }
+    function wrapping(pos) {
+      return anchors.filter(function (a) { return a.real && a.start < pos && pos < a.end; })[0] || null;
+    }
+    function inside(from, to) {
+      return anchors.filter(function (a) { return a.start >= from && a.start < to; });
+    }
+
+    var out = [], ranges = [];
+    elementsWithClass(scan, 'cmp-teaser').forEach(function (t) {
+      // A teaser inside a teaser is read with its outer card.
+      if (ranges.some(function (r) { return t.start > r.start && t.start < r.end; })) return;
+      ranges.push(t);
+      var title = elementsWithClass(scan, 'cmp-teaser__title', t.innerStart, t.end)[0];
+      var more = elementsWithClass(scan, 'cmp-teaser__more', t.innerStart, t.end)[0] || null;
+      var label = more && (elementsWithClass(scan, 'cmp-teaser__more--inner', more.innerStart, more.end)[0] || more);
+      // The arrow and its icon are decoration; the words are the label.
+      var linkText = label ? stripTags(innerOf(scan, label)
+        .replace(/<(button|svg)\b[\s\S]*?<\/\1>/gi, ' ')) : '';
+      var arrow = false;
+      if (more) { ARROW_RE.lastIndex = 0; arrow = ARROW_RE.test(innerOf(scan, more)); }
+      var link = null, hrefless = false;
+      if (more) {
+        var own = inside(more.start, more.end);
+        link = wrapping(more.start) || own.filter(function (a) { return a.real; })[0] || null;
+        hrefless = !link && own.length > 0;
+      }
+      if (!link) {
+        // A card linked from its title or image instead still goes somewhere.
+        link = inside(t.start, t.end).filter(function (a) { return a.real; })[0] || wrapping(t.start);
+      }
+      out.push({
+        kind: 'teaser',
+        id: attr(t.tag, 'id') || null,
+        heading: title ? stripTags(innerOf(scan, title)) || null : null,
+        linkText: linkText || null,
+        href: link ? link.href : null,
+        // The card promises a destination — words or an arrow in its "more"
+        // row — and nothing around or inside that row is a link.
+        dead: !!more && (!!linkText || arrow) && !wrapping(more.start) &&
+          !inside(more.start, more.end).some(function (a) { return a.real; }),
+        hrefless: hrefless,
+        at: t.start,
+        moreAt: more ? more.start : null
+      });
+    });
+
+    // The same arrow outside any card: decorative (tabindex -1, or inside an
+    // aria-hidden wrapper), so it only ever meant "this is a link" — and
+    // nothing around it is one.
+    var m;
+    ARROW_RE.lastIndex = 0;
+    while ((m = ARROW_RE.exec(scan)) !== null) {
+      var pos = m.index;
+      if (ranges.some(function (r) { return pos > r.start && pos < r.end; }) || wrapping(pos)) continue;
+      var decorative = /\btabindex\s*=\s*["']?-1\b/i.test(m[0]) ||
+        /aria-hidden\s*=\s*["']true["'][^>]*>\s*$/i.test(scan.slice(Math.max(0, pos - 300), pos));
+      if (!decorative) continue;
+      out.push({ kind: 'arrow', id: null, heading: null, linkText: arrowLabel(scan, pos), href: null,
+        dead: true, hrefless: false, at: pos, moreAt: pos });
+    }
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
+
+  // The words an orphaned arrow sits beside: the text of the nearest block
+  // around it that has any.
+  function arrowLabel(scan, pos) {
+    var from = Math.max(0, pos - 3000), openers = [], m;
+    BLOCK_OPEN_RE.lastIndex = 0;
+    var before = scan.slice(from, pos);
+    while ((m = BLOCK_OPEN_RE.exec(before)) !== null) openers.push({ name: m[1].toLowerCase(), at: from + m.index });
+    for (var i = openers.length - 1, tried = 0; i >= 0 && tried < 8; i--) {
+      var end = elementEnd(scan, openers[i].name, openers[i].at);
+      if (end <= pos) continue;
+      tried++;
+      var text = stripTags(scan.slice(openers[i].at, end).replace(/<button\b[\s\S]*?<\/button>/gi, ' '));
+      if (text) return text.length > 80 ? text.slice(0, 77).replace(/\s+\S*$/, '') + '…' : text;
+    }
+    return null;
+  }
+
   // ─── COMPONENTS ──────────────────────────────────────────────────────────
   // Tridion prints what it authored. A content block is a <section> carrying a
   // module-<name> class and an item id, and every authored field inside it
@@ -876,6 +1031,9 @@
       if (para) paragraphs.push({ tag: pm[1].toLowerCase(), text: para, at: pm.index });
     }
 
+    // A teaser card's "more" row is read whole-page by teasersIn below; an
+    // <a> there that lost its href is that card's finding, not a second one.
+    var teaserMores = elementsWithClass(blankInert(region.html), 'cmp-teaser__more');
     var links = [], placeholders = [], lm, lre = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
     while ((lm = lre.exec(region.html)) !== null) {
       var href = attr('<a ' + lm[1] + '>', 'href');
@@ -887,7 +1045,8 @@
       // label and by the ARIA attributes that give them away. "Back to top"
       // was reported as a defect on a page where it was working correctly.
       if (!href || href === '#') {
-        if (!safeAnchor(lm[1], label, cfg)) placeholders.push({ href: href, text: label, at: lm.index });
+        var inMore = teaserMores.some(function (t) { return lm.index > t.start && lm.index < t.end; });
+        if (!inMore && !safeAnchor(lm[1], label, cfg)) placeholders.push({ href: href, text: label, at: lm.index });
         continue;
       }
       if (href.charAt(0) === '#') continue;
@@ -934,6 +1093,10 @@
       placeholderLinks: placeholders,
       deadCtas: deadCtas,
       triggerHeadings: triggerHeadings,
+      // Every teaser card on the page, header to footer, and any decorative
+      // "go" arrow left with no link around it. Offsets are into the whole
+      // page, not the main region.
+      teasers: teasersIn(html),
       text: stripTags(region.html),
       // The declared language of the page against the one the template stamps
       // on <body>. Both are on the real Slovenia page and they disagree.
@@ -1875,10 +2038,10 @@
   function linkDeviations(expect, page, cfg, linkMatch) {
     var out = (linkMatch || linkMatches(expect, page)).deviations.slice();
     page.links.forEach(function (l) {
-      if (/^https?:\/\/[^/]*author|\/content\//i.test(l.href)) {
+      if (internalPath(l.href)) {
         out.push(at({
           expected: null, found: l.href,
-          note: 'author or /content/ path published to the live page', severity: 'break'
+          note: 'author or /content/ path published to the live page', severity: 'break', rule: 'internal-path'
         }, page, l.at));
       }
       // The Tridion twin of the same defect: a link into the CME editor,
@@ -2706,6 +2869,8 @@
       splitRows: splitRows,
       normalise: normalise,
       pathOf: pathOf,
+      internalPath: internalPath,
+      teasers: teasersIn,
       assetIdentity: function (v) { return assetIdentity(v, cfg.assetVariantPattern); }
     };
   }

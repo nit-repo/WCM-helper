@@ -27,7 +27,7 @@
     analyseView: 'analysis', mockHtml: null,
     // The backend client when one is configured and signed in to, else null.
     // QA reads from a pasted page, a live URL, or a crawl.
-    backend: null, sites: null, qaSource: 'page',
+    backend: null, sites: null, qaSource: 'page', scan: null,
     // The fetch behind the HTML in the page box, kept only while that HTML is
     // unchanged — paste over it and the live facts no longer describe it.
     live: null, liveHtml: null, links: null, linksHtml: null,
@@ -65,6 +65,10 @@
     marketSelect: document.getElementById('market-select'),
     tabIndicator: document.querySelector('.tab-indicator'),
     tabQa: document.getElementById('tab-qa'),
+    tabScan: document.getElementById('tab-scan'),
+    scanInput: document.getElementById('scan-input'),
+    scanImport: document.getElementById('scan-import-btn'),
+    scanFile: document.getElementById('scan-file'),
     qaBtn: document.getElementById('qa-btn'),
     briefCard: document.getElementById('brief-card'),
     settingsCard: document.getElementById('settings-card'),
@@ -99,6 +103,9 @@
     sitemapBox: document.getElementById('sitemap-box'),
     sitemapStatus: document.getElementById('sitemap-status'),
     sitemapText: document.getElementById('sitemap-text'),
+    authorHtml: document.getElementById('author-html'),
+    authorStatus: document.getElementById('author-status'),
+    authorClear: document.getElementById('author-clear-btn'),
     sitemapFetch: document.getElementById('sitemap-fetch-btn'),
     sitemapUpload: document.getElementById('sitemap-upload-btn'),
     sitemapClear: document.getElementById('sitemap-clear-btn'),
@@ -389,6 +396,17 @@
 
   el.tabAnalyse.addEventListener('click', function () { setMode('analyse'); });
   el.tabQa.addEventListener('click', function () { setMode('qa'); });
+  el.tabScan.addEventListener('click', function () { setMode('scan'); });
+  el.scanImport.addEventListener('click', function () { el.scanFile.click(); });
+  el.scanFile.addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    el.scanFile.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { importScan(String(reader.result), file.name); };
+    reader.onerror = function () { toast('Could not read ' + file.name + '.'); };
+    reader.readAsText(file);
+  });
   el.qaBtn.addEventListener('click', runQa);
   el.signout.addEventListener('click', function () { if (state.backend) state.backend.signOut(); });
   el.qaSource.addEventListener('click', function (e) {
@@ -407,6 +425,11 @@
   el.sitemapUpload.addEventListener('click', function () { el.sitemapFile.click(); });
   el.sitemapClear.addEventListener('click', function () { el.sitemapText.value = ''; updateSitemapStatus(); });
   el.sitemapText.addEventListener('input', updateSitemapStatus);
+  function updateAuthorStatus() {
+    el.authorStatus.textContent = el.authorHtml.value.trim() ? 'pasted' : 'none';
+  }
+  el.authorHtml.addEventListener('input', updateAuthorStatus);
+  el.authorClear.addEventListener('click', function () { el.authorHtml.value = ''; updateAuthorStatus(); });
 
   // "Link suggestions" — one option per QA source, ticked by default and
   // remembered per source in this browser. Off, no sitemap is read for that
@@ -491,26 +514,141 @@
   // brief QA compares the page against in the other.
   function setMode(mode) {
     state.mode = mode;
-    var qa = mode === 'qa';
-    el.tabAnalyse.setAttribute('aria-selected', String(!qa));
+    var qa = mode === 'qa', scan = mode === 'scan', analyse = mode === 'analyse';
+    el.tabAnalyse.setAttribute('aria-selected', String(analyse));
     el.tabQa.setAttribute('aria-selected', String(qa));
+    el.tabScan.setAttribute('aria-selected', String(scan));
 
-    el.analyse.hidden = qa;
-    el.mockBtn.hidden = qa;
-    el.sample.hidden = qa;
-    el.copy.hidden = qa;
-    el.cmsOverride.hidden = qa;
+    el.analyse.hidden = !analyse;
+    el.mockBtn.hidden = !analyse;
+    el.sample.hidden = !analyse;
+    el.copy.hidden = !analyse;
+    el.cmsOverride.hidden = !analyse;
     el.compareInput.hidden = !qa;
     el.briefHeading.textContent = qa ? 'Brief — optional: adds the comparison' : 'Brief';
     el.qaSource.hidden = true;
-    el.briefCard.hidden = false;
-    el.settingsCard.hidden = false;
+    el.briefCard.hidden = scan;
+    el.settingsCard.hidden = scan;
+    el.scanInput.hidden = !scan;
 
     moveIndicator();
 
     el.output.innerHTML = '';
     if (qa) applySource(state.qaSource, true);
+    else if (scan) { if (state.scan) renderScan(); else renderScanEmpty(); }
     else { renderEmpty(); armReveal(paneInput, true); }
+  }
+
+  // ─── SITE SCAN ─────────────────────────────────────────────────────────
+  // A file from the Site scan snippet (site-scan-snippet.js), run on a site
+  // behind sign-in: judged here, page by page, with QA's own checks, and
+  // grouped across the site by sitescan.js.
+
+  function renderScanEmpty() {
+    el.output.innerHTML = '<div class="empty-state"><p>Import a <strong>Site scan</strong> file to see, across a whole site:</p>' +
+      '<ol><li>Cards whose "Learn more" goes nowhere, grouped by card</li>' +
+      '<li>Links to pages that answer 404, grouped by the page they point to</li>' +
+      '<li>Internal content paths and author URLs on published pages</li>' +
+      '<li>Links to pages the sitemap does not list</li></ol>' +
+      '<p>Each finding names the page it is on and where: header, body or footer. Click a page for its full QA report.</p></div>';
+  }
+
+  function importScan(text, name) {
+    var scan;
+    try { scan = window.WcmSiteScan.parse(text); } catch (err) {
+      el.output.innerHTML = section('Could not import ' + name, '<p class="note warn">' + esc(capital(err.message)) + '.</p>');
+      return;
+    }
+    el.output.innerHTML = section('Site scan', '<p class="sub">Checking ' + scan.pages.length + ' pages…</p>');
+    // Let the "checking" line paint before the work starts.
+    setTimeout(function () {
+      state.scan = { data: scan, name: name, report: window.WcmSiteScan.judge(scan, state.qa) };
+      if (state.mode === 'scan') renderScan();
+    }, 30);
+  }
+
+  function scanWhen(iso) {
+    if (!iso) return 'unknown';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? iso : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  }
+
+  function renderScan() {
+    var rep = state.scan.report, t = rep.totals;
+    var notRead = rep.pages.filter(function (p) { return !p.read; });
+    var head = section('Site scan',
+      factLine('Site', esc(rep.origin || 'unknown')) +
+      factLine('Sitemap', esc(rep.sitemap || 'unknown')) +
+      factLine('Scanned', esc(scanWhen(rep.finishedAt)) + ' · ' + esc(state.scan.name)) +
+      factLine('Pages', t.read + ' read' + (t.notRead ? ', <strong>' + t.notRead + ' not read</strong> (they did not answer 200)' : '')) +
+      factLine('Linked pages', t.links + ' checked — ' + (t.dead ? '<strong>' + t.dead + ' gone</strong>' : '0 gone') + ', ' + t.unverified + ' not verified') +
+      (rep.partial ? '<p class="note warn">The scan was stopped before the end, so this covers only the pages it read.</p>' : '') +
+      rep.notes.map(function (n) { return '<p class="note warn">' + esc(n) + '</p>'; }).join(''));
+    var tally = (t.fix + t.check
+      ? '<p class="tally"><b>' + t.fix + '</b> to fix, <b>' + t.check + '</b> to check by eye, across ' + t.read + ' pages.</p>'
+      : '<p class="coverage ok">No deviations across ' + t.read + ' pages.</p>') +
+      '<div class="input-actions"><button type="button" class="btn-ghost" id="scan-csv">Export CSV</button>' +
+      '<button type="button" class="btn-ghost" id="scan-json">Export JSON</button></div>';
+
+    var groups = rep.groups.map(function (g) {
+      var intro = g.id === 'dead'
+        ? '<p class="sub">The test site dropped these cards\' links on publish, so where each one pointed cannot be read from it. ' +
+          'To name a card\'s removed target, paste that page and its author HTML (View as published) into QA.</p>'
+        : g.id === 'broken' ? '<p class="sub">Same-site links to pages that answer 404 or 410, grouped by the page they point to.</p>'
+        : g.id === 'internal' ? '<p class="sub">AEM content paths and author URLs a visitor can reach, grouped by URL.</p>'
+        : '<p class="sub">Links to pages the sitemap does not list — unpublished, or new and not in the sitemap yet. Checks, not fixes.</p>';
+      if (!g.items.length) {
+        return '<section class="card"><h3>' + esc(g.label) + '</h3><p class="clean">None found.</p></section>';
+      }
+      var items = g.items.map(function (item) {
+        var rows = item.rows.map(function (r) {
+          var meta = [r.area, r.teaserId, g.id === 'dead' ? null : r.linkText ? '"' + r.linkText + '"' : null].filter(Boolean).join(' · ');
+          return '<li><button type="button" class="linkish" data-scan-page="' + r.pageIndex + '">' + esc(r.pagePath) + '</button>' +
+            (meta ? ' <span class="meta">' + esc(meta) + '</span>' : '') +
+            (r.where ? '<br><span class="meta">' + esc(r.where) + '</span>' : '') + '</li>';
+        }).join('');
+        return '<details class="scan-item"><summary>' + esc(item.label) + ' <span class="count">— ' + item.pageCount +
+          ' page' + (item.pageCount === 1 ? '' : 's') + (item.rows.length > item.pageCount ? ', ' + item.rows.length + ' places' : '') +
+          '</span></summary><ul class="scan-rows">' + rows + '</ul></details>';
+      }).join('');
+      return '<section class="card' + (g.severity === 'fix' ? ' dirty' : '') + '"><h3>' + esc(g.label) + ' — ' + g.total + '</h3>' +
+        intro + items + '</section>';
+    }).join('');
+
+    var pages = '<section class="card"><h3>Pages — ' + rep.pages.length + '</h3><table class="crawl"><thead><tr>' +
+      '<th>Page</th><th>Status</th><th>To fix</th><th>To check</th></tr></thead><tbody>' +
+      rep.pages.map(function (p) {
+        return '<tr' + (p.read ? ' class="open-row" data-scan-page="' + p.index + '"' : '') + '><td class="url">' + esc(p.path) +
+          (p.title ? '<br><span class="meta">' + esc(p.title) + '</span>' : '') + '</td><td>' + esc(String(p.status || 'no answer')) +
+          '</td><td>' + (p.read ? p.fix : '—') + '</td><td>' + (p.read ? p.check : '—') + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      (notRead.length ? '<p class="sub">Pages that did not answer 200 were not checked.</p>' : '') + '</section>';
+
+    el.output.removeAttribute('data-view');
+    el.output.innerHTML = head + tally + groups + pages;
+  }
+
+  function openScanPage(index) {
+    var r = window.WcmSiteScan.pageReport(state.scan.data, index, state.qa);
+    if (!r) return;
+    renderQa(r, null, { back: true, backId: 'scan-back', backLabel: 'Back to the site scan' });
+    el.output.insertAdjacentHTML('afterbegin', '<p class="note warn">Read from the scan\'s copy of the page, which has no scripts or styles — ' +
+      'checks that read scripts (digitalData, a form\'s publish script) are not reliable here. The link checks are.</p>');
+    window.scrollTo(0, 0);
+  }
+
+  function saveText(text, type, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  function scanFileName(ext) {
+    var host = String(state.scan.report.origin || 'site').replace(/^https?:\/\//, '').replace(/[^a-z0-9.-]+/gi, '-');
+    return 'wcm-site-scan-report-' + host + '-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.' + ext;
   }
 
   // Which of QA's three sources is in use. Without a backend there is only
@@ -801,6 +939,7 @@
       if (d.moduleHeading) refs.push(d.moduleHeading);
       if (d.componentId) refs.push(d.componentId);
       if (d.anchor) refs.push(d.anchor);
+      if (d.teaserId) refs.push(d.teaserId);
       if (refs.length) lines += '<p class="dev-ref">' + esc(refs.join('  ·  ')) + '</p>';
       // Labelled by where the expectation came from, finding by finding: one
       // card can hold both a brief's expectation and a config's.
@@ -931,7 +1070,8 @@
     var options = {
       brief: brief, workTypeId: analysis && analysis.workType.id,
       live: state.liveHtml === html ? state.live : null,
-      links: state.linksHtml === html ? state.links : null
+      links: state.linksHtml === html ? state.links : null,
+      authorHtml: el.authorHtml.value.trim() || null
     };
     // Link suggestions off: no sitemap is read, fetched or pasted — unless
     // the Summary's Fetch sitemap button asked for one for this page.
@@ -1077,11 +1217,14 @@
       factLine('Market', f.market ? esc(f.market) : '<i>could not be determined</i>') +
       factLine('Language', lang) +
       formFactLine(f) +
+      (f.authorCompared ? factLine('Author HTML', f.authorCompared.teasers + ' card' + (f.authorCompared.teasers === 1 ? '' : 's') +
+        ' read — dead cards are matched to them by teaser ID') : '') +
       liveFactLines(f) + linkCheckLine(f, opts));
 
-    var tally = r.breaks + r.checks
+    var tally = (r.breaks + r.checks
       ? '<p class="tally"><b>' + r.breaks + '</b> to fix, <b>' + r.checks + '</b> to check by eye.</p>'
-      : '<p class="coverage ok">Nothing to fix on this page from the checks QA runs.</p>';
+      : '<p class="coverage ok">Nothing to fix on this page from the checks QA runs.</p>') +
+      (opts.back ? '' : '<div class="input-actions"><button type="button" class="btn-ghost" id="qa-export-json">Export findings (JSON)</button></div>');
 
     var c = r.comparison;
     var region = '<p class="region-note">Read the page content from: ' + esc(r.regionVia || 'the page body') +
@@ -1095,7 +1238,8 @@
       : section('Known template issues', '<p class="clean">None found.</p>');
 
     var back = opts.back
-      ? '<div class="back-row"><button type="button" class="btn-ghost" id="crawl-back">← Back to the crawl results</button></div>'
+      ? '<div class="back-row"><button type="button" class="btn-ghost" id="' + (opts.backId || 'crawl-back') + '">← ' +
+        esc(opts.backLabel || 'Back to the crawl results') + '</button></div>'
       : '';
     el.output.removeAttribute('data-view');
     el.output.innerHTML = back + facts + renderComparison(c, analysis) + tally + region +
@@ -1364,6 +1508,14 @@
     if (fsb) { fsb.disabled = true; fsb.textContent = 'Fetching…'; summaryFetchSitemap(); }
     if (e.target.closest('#crawl-back') && state.crawl) { state.crawl.open = null; renderCrawl(); }
     if (e.target.closest('#crawl-csv')) exportCrawlCsv();
+    if (e.target.closest('#qa-export-json') && state.lastQa) exportFindingsJson(state.lastQa);
+    if (state.scan) {
+      var sp = e.target.closest('[data-scan-page]');
+      if (sp) openScanPage(Number(sp.getAttribute('data-scan-page')));
+      if (e.target.closest('#scan-back')) { renderScan(); window.scrollTo(0, 0); }
+      if (e.target.closest('#scan-csv')) saveText(window.WcmSiteScan.csv(state.scan.report), 'text/csv;charset=utf-8', scanFileName('csv'));
+      if (e.target.closest('#scan-json')) saveText(window.WcmSiteScan.json(state.scan.report, BUILD), 'application/json', scanFileName('json'));
+    }
     var row = e.target.closest('tr[data-row]');
     if (row && state.crawl) openCrawlRow(Number(row.getAttribute('data-row')));
     var filter = e.target.closest('[data-filter]');
@@ -2257,6 +2409,44 @@
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'wcm-crawl-' + new Date(crawl.started).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  // The QA report's findings as JSON, for a ticket or a spreadsheet: the
+  // page, the build and the date, then every finding with where it sits.
+  // Built and saved here; nothing is sent anywhere.
+  function findingsJson(r) {
+    var findings = [];
+    r.categories.forEach(function (c) {
+      c.deviations.forEach(function (d) {
+        findings.push({
+          category: c.label, field: d.field || null, severity: d.severity === 'check' ? 'check' : 'fix',
+          area: d.area || null, where: d.where || null,
+          cardHeading: d.heading || null, linkText: d.linkText || null, teaserId: d.teaserId || null,
+          target: d.target || null, href: d.href || null,
+          found: d.found || null, expected: d.expected || null, note: d.note || null
+        });
+      });
+    });
+    return {
+      tool: 'WCM Helper', build: BUILD, exportedAt: new Date().toISOString(),
+      page: r.facts.canonical || null, pageTitle: r.facts.pageTitle || null, environment: r.facts.environment.label,
+      authorCompared: !!r.facts.authorCompared,
+      summary: findings.length ? { fix: r.breaks, check: r.checks } : 'No deviations',
+      findings: findings
+    };
+  }
+
+  function exportFindingsJson(r) {
+    var data = findingsJson(r);
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    var slug = String(r.facts.canonical || 'page').replace(/^https?:\/\/[^/]+/, '').replace(/\.html?$/, '')
+      .replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(-60) || 'page';
+    a.download = 'wcm-findings-' + slug + '-' + data.exportedAt.slice(0, 16).replace(/[:T]/g, '-') + '.json';
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);

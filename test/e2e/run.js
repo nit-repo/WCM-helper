@@ -26,7 +26,7 @@ async function main() {
   // The browser itself only ever opens localhost — except the bookmarklet
   // spec, which opens a fake KONE page as an author would; that host is
   // mapped to this machine, and no proxy is used.
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP www.kone.es 127.0.0.1'] });
+  const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP www.kone.es 127.0.0.1, MAP prod-corp-publish.kone.com 127.0.0.1'] });
   let passed = 0, failed = 0;
 
   for (const file of files) {

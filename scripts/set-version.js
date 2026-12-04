@@ -13,7 +13,7 @@ var fs = require('fs');
 var path = require('path');
 
 var ROOT = path.join(__dirname, '..');
-var PAGES = ['index.html', 'login.html', 'bookmarklet.html'];
+var PAGES = ['index.html', 'login.html', 'bookmarklet.html', 'site-scan.html'];
 var TAG = /(<script\b[^>]*\bsrc="[^"?]+\?v=)([^"&]*)(")/g;
 
 function versionsIn(html) {

@@ -42,13 +42,33 @@ A built page in — pasted, uploaded, or captured with the bookmarklet — and *
 
 The results follow the WCM Page QA Framework's own layout:
 
-- **The page itself, first.** Its environment, read off the canonical host — Tridion preview, AEM author preview, or production, and "unknown" when there is no canonical rather than assuming live. Its **TCM ID** from `<meta name="pagetcmid">`, with links that open it straight in the CME, new UI and old (patterns in `config/work-types.json` under `qa.cme`), and a copy button. For an AEM page, its **AEM** author path with **Open in AEM** and a copy button: the market's `aemContentRoot` in `sites.json` plus the page's path after its `langPath`, without `.html` — `kone.com/en-us/explore-by-industry.html` opens `…/ui#/aem/sites.html/content/frontlines/us-temp/en/explore-by-industry`, and `/en-us.html` the root itself. The author tree (`us-temp`, `in-temp`) is not the published one (`frontlines/us/en`), so it cannot be read off the page and is configured per market (US and India so far); the author host is in `config/work-types.json` under `qa.aem`. The crawl table shows the same link, and the CSV carries AEM path and Open in AEM. Its market and language.
+- **The page itself, first.** Its environment, read off the canonical host — Tridion preview, AEM author preview, AEM publish (test site), or production, and "unknown" when there is no canonical rather than assuming live. Its **TCM ID** from `<meta name="pagetcmid">`, with links that open it straight in the CME, new UI and old (patterns in `config/work-types.json` under `qa.cme`), and a copy button. For an AEM page, its **AEM** author path with **Open in AEM** and a copy button: the market's `aemContentRoot` in `sites.json` plus the page's path after its `langPath`, without `.html` — `kone.com/en-us/explore-by-industry.html` opens `…/ui#/aem/sites.html/content/frontlines/us-temp/en/explore-by-industry`, and `/en-us.html` the root itself. The author tree (`us-temp`, `in-temp`) is not the published one (`frontlines/us/en`), so it cannot be read off the page and is configured per market (US and India so far); the author host is in `config/work-types.json` under `qa.aem`. The crawl table shows the same link, and the CSV carries AEM path and Open in AEM. Its market and language.
 - **The framework's five categories** — Metadata, Body text, Images, Hyperlinks, Structure. Every finding the page makes about itself that Compare already knew (placeholder links, dead CTAs, CME and author links, images with no alt, a field published empty, duplicate headings, the Form Assembly ID for the market) plus the framework's must-haves: robots against the `digitalData` object's own INDEX/FOLLOW, title duplication, links and resources pointing at preview, staging or CMS hosts, mixed content on an `https` page, hreflang (missing, invalid, repeated, or not pointing back at the page), exactly one visible H1 counted across the whole document rather than only the main region, and link text a screen reader can use — "Leer más" and an icon link with no alt are both caught, in six languages.
 - **Known template issues, kept apart.** The framework's own list of defects a template causes on every page — a doubled `- KONE India` title suffix, an empty keywords tag, an `.aspx` canonical, robots disagreeing with `digitalData` — are listed in their own card and never counted against the page. A page is not failed for its template.
 
 Metadata always shows what the page carries — title, `og:title`, description, canonical, robots, the `digitalData` indexing values, hreflang — whether anything is wrong with it or not. A category QA cannot judge from the page alone says so instead of reading "No deviations": body copy is checked against a brief — add one in the Brief box — so with no brief, on a page with no Tridion field markers, Body text states that nothing was checked.
 
 A preview build is read as one. `noindex` is expected there and stays silent; links to preview hosts are expected too, and QA says to run it on the live page rather than flagging each one.
+
+### Site scan: a whole site behind sign-in
+
+The AEM test site is behind Microsoft sign-in, so neither the tool nor its backend can fetch it. The **Site scan** runs in your own signed-in tab instead, and the **Site scan** tab judges what it read.
+
+1. **Install** the scanner from [site-scan.html](site-scan.html). You can drag it to the bookmarks bar, or copy its code into the browser console if the site will not run a bookmarklet.
+2. **Run it** on any page of the site, signed in.
+   - It asks which sitemap to read and suggests one from the page's path: on `/en-mo/…` it suggests `/content/frontlines/mo/en.sitemap.xml`.
+   - It reads every page the sitemap lists, two at a time, then each same-site page those pages link to, once, for its status.
+   - It sends GET requests to that site only, with your sign-in, and sends nothing anywhere else.
+   - Stop keeps what was read so far.
+   - It downloads one JSON file. Each page is kept without scripts, styles, SVG and image size lists, so a few hundred pages make a few megabytes. The file can hold unpublished copy.
+   - The scanner (`site-scan-snippet.js`) only collects. Every rule is QA's own.
+3. **Import** the file in the **Site scan** tab. Each page goes through QA's checks, using the scan's sitemap and the statuses of the pages it links to. The report groups:
+   - **Cards that link nowhere** (fix), by card: heading and link text, then the pages it is on, with area and teaser ID. The test site has dropped these cards' links, so where each one pointed cannot be read from it. To name a card's removed target, paste that page and its author HTML into QA.
+   - **Links to pages that are gone** (fix), by the page they point to (404 or 410), then source page.
+   - **Internal paths** (fix), by URL. An internal path that also answers 404 is listed here only.
+   - **Links the sitemap does not list** (check), by path. A link that answers 404 is listed under gone pages instead.
+
+   Pages that did not answer 200 are listed as not read. Click any page for its full QA report: the link checks hold, while checks that read scripts do not, since the scan removed them. The report exports as CSV (a row per finding) and JSON (the groups, without page HTML).
 
 ### Live URL and crawl
 
@@ -184,6 +204,17 @@ Where the comparer reads the page content from is shown above the results. If it
 
 **Form market** (Structure) checks each AEM form belongs to the page's market, from two fields in `sites.json`: `aemSite` (`us/en`) and `koneCountry` (`USA`). A form posting to another market's `frontlines/<cc>/<lang>` is a **fix**, a `koneCountry` other than the market's is a **fix**, forms from two AEM sites on one page are a **fix**, and a form sending no `koneCountry` at all is a **check** — confirm its leads route to the market. With no `aemSite` configured for the market (every market but US so far), it reads **not checked**. Any other form that posts somewhere is listed as an **unrecognised form**, never hidden behind "No forms found"; a GET form (the header search) is not a form.
 
+**Link integrity** (Hyperlinks). What unpublishing leaves behind on the pages that linked to it. On publish, AEM's link checker drops a link to a page that is not published and keeps its words, so a card still says "Learn more", still shows its arrow, and goes nowhere. No crawler sees that: there is no broken link, only a missing one.
+
+- **Dead CTA** (fix): a teaser card (`cmp-teaser`) whose "more" row has words or an arrow and no link around or inside it. It names the card's heading, its link text, its teaser ID (`kone-teaser-…`) and where it sits (header, body or footer). An `<a>` that lost only its `href` is reported once, as the card. A decorative arrow (`kone-icon-button--icon-arrow-right` with `tabindex="-1"` or inside `aria-hidden`) with no link around it, outside any card, is reported too. It is read by structure, not by the words, so it works in every language.
+- **Author HTML** (optional, in the Page card): the same page from AEM author — View as published, then View Source. Cards are matched by teaser ID, and a dead card then names **the link it lost**, as the path under the site root (`maintenance-service/digital-communication-tools`), so the author folder is never needed or shown. A linked card on author that the page does not carry at all is **Link dropped on publish** (fix).
+- **Internal path** (fix): an AEM content path (`/content/frontlines/…`, `/content/experience-fragments/…`) or an author-host URL on a published page, read over the whole page — header and footer links, hreflang alternates, and the language selector's `data-locales`. Not flagged: `/content/dam/` assets, `/etc.clientlibs/`, `jcr:content` and `_jcr_content` endpoints, any path with a `:`, and other `data-*` settings such as `htmlPath`. On an author or Tridion preview build these are expected, and QA says so once.
+- **Not in sitemap** (check): with a sitemap, a link to a site page the sitemap does not list — it may be unpublished, or new and not in the sitemap yet. A sitemap that lists pages by their content path (`/content/frontlines/mo/en/…`) is read as the short form the site serves (`/en-mo/…`).
+- **AEM publish (test site)**: a page whose canonical is on the AEM test site (`prod-corp-publish.kone.com`) is labelled so, not as production.
+- **Export findings (JSON)**, under the tally: the page, build and date, then every finding with its field, severity (fix or check), area, card heading, link text, teaser ID, target, href and note — or "No deviations". It is built and saved in the browser; nothing is sent.
+
+The Macao card in `test/fixtures/kone-mo-test-dead-card.html` is real; the author card, the header link, the `data-locales` shape and the Macao sitemap in the tests are made up, and labelled so, until real ones are shared.
+
 **Form accessibility** (Structure, check): a field a visitor fills in with no `<label for>`, wrapping `<label>` or `aria-label(ledby)`, and an empty `<legend>`, once per distinct form. The real US contact page has empty legends on every form.
 
 **AEM page checks for a market on a shared domain.** **Cross-market link** (Hyperlinks, check): on a KONE US page, a link to another path on kone.com — `/en-in/…`, `/global/…` (the corporate site; the header's "KONE global" item is one) — grouped per destination; hreflang alternates are not links. **Header/footer market** (Structure, fix): the shared header and footer must be the market's own — the search overlay's `data-search-country` / `-language`, where the header and footer KONE logos link, and the language button (`US - EN`); markers not found are not graded.
@@ -305,9 +336,12 @@ Assets now live in Adobe DAM whichever CMS serves the page, so a `adobecqms.net`
 ## Structure
 
 ```
-index.html                    UI, two tabs — Analyse, QA
+index.html                    UI, three tabs — Analyse, QA, Site scan
 login.html, login.js          the password page, once a backend is configured
 bookmarklet.html, .js         the bookmarklet's install page
+site-scan.html, .js           the Site scan's install page: a bookmarklet and the same code for the console
+site-scan-snippet.js          the Site scan itself, run on a site behind sign-in: reads, never judges
+sitescan.js                   a Site scan file judged page by page with qa.js, then grouped across the site
 gate.js                       hides the tool until the sign-in is checked
 app.js                        renders what the modules return — no analysis of its own
 backend-client.js             the browser's one way to the backend: sign-in, fetch, crawl, link status

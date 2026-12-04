@@ -46,8 +46,8 @@ function scriptTags(html) {
 
 console.log('WCM Helper — site rules');
 
-test('1. the pages are the three the version script knows, and each exists', function () {
-  assert.deepStrictEqual(PAGES, ['index.html', 'login.html', 'bookmarklet.html']);
+test('1. the pages are the four the version script knows, and each exists', function () {
+  assert.deepStrictEqual(PAGES, ['index.html', 'login.html', 'bookmarklet.html', 'site-scan.html']);
   PAGES.forEach(function (p) { assert.ok(read(p).length > 0, p); });
 });
 
