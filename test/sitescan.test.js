@@ -141,5 +141,37 @@ test('the CSV has a row per finding; the JSON export carries the groups and no p
   assert.ok(JSON.stringify(json).indexOf('<main>') === -1);
 });
 
+test('as a crawl: a row per page with every QA check, the same-site link statuses, and the groups from the same run', function () {
+  var c = SiteScan.toCrawl(scanFile(), qa);
+  assert.strictEqual(c.rows.length, 3);
+  var a = c.rows[0];
+  assert.strictEqual(a.verdict, 'ok');
+  assert.ok(a.result && a.result.categories.length === 5, 'the full QA report rides on the row');
+  assert.strictEqual(a.breaks, a.result.breaks);
+  assert.strictEqual(a.brokenLinks, 1, 'the link to the removed page');
+  assert.strictEqual(a.site, 'prod-corp-publish.kone.com');
+  assert.strictEqual(a.environment, 'AEM publish (test site)');
+  var gone = c.rows[2];
+  assert.deepStrictEqual([gone.verdict, gone.status, gone.result], ['dead', 404, undefined]);
+  assert.ok(/not checked/.test(gone.reason));
+  assert.strictEqual(c.links.total, 3);
+  assert.strictEqual(c.links.statuses[O + '/en-mo/maintenance-service/elevator-maintenance.html'].verdict, 'dead');
+  assert.deepStrictEqual(c.links.sources[O + '/en-mo/contact.html'], [MO + '/modernization/elevator-upgrades.html']);
+  assert.deepStrictEqual(JSON.stringify(c.report.totals), JSON.stringify(report.totals), 'the groups match a separate judge');
+});
+
+test('as a crawl: a Tridion preview page keeps its form checks from the scripts the script kept', function () {
+  var builders = load('fixtures/kone-bh-builders.html').split('https://www.kone.bh/').join('https://preview.kone.bh/');
+  var c = SiteScan.toCrawl(SiteScan.parse(JSON.stringify({ type: 'wcm-site-scan', format: 1, origin: 'https://preview.kone.bh',
+    sitemap: 'https://preview.kone.bh/sitemap.xml', sitemapUrls: ['https://www.kone.bh/en/new-buildings/elevators/builders/'],
+    pages: [{ url: 'https://preview.kone.bh/en/new-buildings/elevators/builders/', finalUrl: 'https://preview.kone.bh/en/new-buildings/elevators/builders/',
+      status: 200, ms: 420, html: builders }], links: [] })), qa);
+  var row = c.rows[0];
+  assert.strictEqual(row.environment, 'Tridion preview');
+  assert.strictEqual(row.market, 'Bahrain');
+  assert.deepStrictEqual([row.formId, row.formIdFound], ['matches', '821']);
+  assert.strictEqual(row.loadMs, 420);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

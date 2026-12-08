@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WCM Helper — Site scan</title>
+  <title>WCM Helper — Site script</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%231450F5'><rect x='1' y='6' width='6' height='20'/><rect x='9' y='6' width='6' height='20'/><rect x='17' y='6' width='6' height='20'/><rect x='25' y='6' width='6' height='20'/></g></svg>">
 
   <!-- Zero external requests: no CDN, no analytics. Same KONE design
@@ -120,13 +120,13 @@
     <header class="navbar">
       <img src="assets/brand/kone-logo-white.svg" alt="KONE" width="118" height="22">
       <div>
-        <h1>Site scan</h1>
-        <p>Check a whole site behind sign-in for links that go nowhere</p>
+        <h1>Site script</h1>
+        <p>QA a whole site behind sign-in: the AEM test site or a Tridion preview site</p>
       </div>
     </header>
 
     <main>
-      <p>The AEM test site is behind Microsoft sign-in, so WCM Helper cannot fetch it. The Site scan runs in your own signed-in tab on that site instead. It reads the site's sitemap, then every page in it, two at a time, then each page those pages link to, once. It only sends GET requests to that site, with your sign-in. Nothing is sent anywhere else: the result is one JSON file, downloaded to your computer, which you import in WCM Helper.</p>
+      <p>The AEM test site and Tridion preview sites are behind sign-in, so WCM Helper cannot fetch them. This script runs in your own signed-in tab on the site instead. It reads the site's sitemap, then every page in it, two at a time, then each page on the site those pages link to, once. It only sends GET requests to that site, with your sign-in. Nothing is sent anywhere else: the result is one JSON file, downloaded to your computer, which you import in WCM Helper's QA tab. Every QA check then runs on every page.</p>
 
       <ol class="steps">
         <li>
@@ -134,11 +134,11 @@
           <div class="step-body">
             <p>Drag this link to your bookmarks bar:</p>
             <div class="bookmarklet-row">
-              <a href="#" id="scan-link">WCM Helper site scan</a>
+              <a href="#" id="scan-link">WCM Helper site script</a>
               <p>Drag, don't click. Clicking it here does nothing useful.</p>
             </div>
             <p class="detail">If your browser will not run it on the site, use the console instead: copy the code below, open the site, press F12, choose Console, paste it and press Enter.</p>
-            <textarea id="scan-code" readonly spellcheck="false" aria-label="Site scan code">Loading…</textarea>
+            <textarea id="scan-code" readonly spellcheck="false" aria-label="Site script code">Loading…</textarea>
             <button type="button" class="copy" id="scan-copy">Copy the code</button>
           </div>
         </li>
@@ -146,25 +146,25 @@
           <span class="chip-num">2</span>
           <div class="step-body">
             <p>Open any page of the site, signed in, and click the bookmark.</p>
-            <p class="detail">It asks which sitemap to read and suggests one from the page you are on: on <code>/en-mo/…</code> it suggests <code>/content/frontlines/mo/en.sitemap.xml</code>. A box in the corner shows progress. Stop keeps what was read so far.</p>
+            <p class="detail">It asks which sitemap to read and suggests one. On an AEM page the path gives it: on <code>/en-mo/…</code> it suggests <code>/content/frontlines/mo/en.sitemap.xml</code>. On a Tridion preview site it finds it from the site's <code>robots.txt</code>, then <code>/sitemap.xml</code>. You can paste a list of page URLs instead. A box in the corner shows progress. Stop keeps what was read so far.</p>
           </div>
         </li>
         <li>
           <span class="chip-num">3</span>
           <div class="step-body">
-            <p>When it finishes, a file named <code>wcm-site-scan-….json</code> downloads. In WCM Helper, open the <strong>Site scan</strong> tab and import it.</p>
-            <p class="detail">The report groups what it found: cards whose "Learn more" goes nowhere, links to pages that answer 404, internal content paths, and links the sitemap does not list.</p>
+            <p>When it finishes, a file named <code>wcm-site-scan-….json</code> downloads. In WCM Helper, open <strong>QA → Site script</strong> and click <strong>Import results</strong>.</p>
+            <p class="detail">Every page gets every QA check a pasted page gets: title format, metadata, hreflang, H1, images, link text, forms and their market, and link integrity. It shows as a crawl: a row per page, filters, a CSV, and each page's full report. Above it, link integrity across the site: cards whose "Learn more" goes nowhere, links to pages that answer 404, internal content paths, and links the sitemap does not list.</p>
           </div>
         </li>
       </ol>
 
-      <p class="note">A few hundred pages take a few minutes and make a file of a few megabytes. The file holds each page's HTML without scripts, styles and images' size lists, including copy that may not be public yet, so keep it where you keep other pre-release material.</p>
+      <p class="note">A few hundred pages take a few minutes and make a file of a few megabytes. The file holds each page's HTML, without styles and with only the scripts QA reads, including copy that may not be public yet. Keep it where you keep other pre-release material.</p>
 
       <p><a href="index.html">&larr; Back to WCM Helper</a></p>
     </main>
   </div>
 
-  <script src="site-scan.js?v=2026-12-04b"></script>
+  <script src="site-scan.js?v=2026-12-08a"></script>
 </body>
 
 </html>

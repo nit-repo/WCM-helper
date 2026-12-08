@@ -50,25 +50,33 @@ Metadata always shows what the page carries — title, `og:title`, description, 
 
 A preview build is read as one. `noindex` is expected there and stays silent; links to preview hosts are expected too, and QA says to run it on the live page rather than flagging each one.
 
-### Site scan: a whole site behind sign-in
+### Site script: a whole site behind sign-in
 
-The AEM test site is behind Microsoft sign-in, so neither the tool nor its backend can fetch it. The **Site scan** runs in your own signed-in tab instead, and the **Site scan** tab judges what it read.
+The AEM test site and Tridion preview sites are behind sign-in, so neither the tool nor its backend can fetch them. The **site script** runs in your own signed-in tab instead, and **QA → Site script** runs every QA check on what it read. This source shows even with no backend.
 
-1. **Install** the scanner from [site-scan.html](site-scan.html). You can drag it to the bookmarks bar, or copy its code into the browser console if the site will not run a bookmarklet.
+1. **Install** the script from [site-scan.html](site-scan.html). You can drag it to the bookmarks bar, or copy its code into the browser console if the site will not run a bookmarklet.
 2. **Run it** on any page of the site, signed in.
-   - It asks which sitemap to read and suggests one from the page's path: on `/en-mo/…` it suggests `/content/frontlines/mo/en.sitemap.xml`.
-   - It reads every page the sitemap lists, two at a time, then each same-site page those pages link to, once, for its status.
-   - It sends GET requests to that site only, with your sign-in, and sends nothing anywhere else.
-   - Stop keeps what was read so far.
-   - It downloads one JSON file. Each page is kept without scripts, styles, SVG and image size lists, so a few hundred pages make a few megabytes. The file can hold unpublished copy.
-   - The scanner (`site-scan-snippet.js`) only collects. Every rule is QA's own.
-3. **Import** the file in the **Site scan** tab. Each page goes through QA's checks, using the scan's sitemap and the statuses of the pages it links to. The report groups:
-   - **Cards that link nowhere** (fix), by card: heading and link text, then the pages it is on, with area and teaser ID. The test site has dropped these cards' links, so where each one pointed cannot be read from it. To name a card's removed target, paste that page and its author HTML into QA.
-   - **Links to pages that are gone** (fix), by the page they point to (404 or 410), then source page.
-   - **Internal paths** (fix), by URL. An internal path that also answers 404 is listed here only.
-   - **Links the sitemap does not list** (check), by path. A link that answers 404 is listed under gone pages instead.
+   - **Which sitemap:** it asks, and suggests one.
+     - On an AEM page the path gives it: on `/en-mo/…` it suggests `/content/frontlines/mo/en.sitemap.xml`.
+     - Elsewhere, such as a Tridion preview site, it reads the `Sitemap:` lines of the site's `robots.txt`, then tries `/sitemap.xml`.
+     - You can paste a list of page URLs instead.
+     - Sitemap entries on the live host are read on the site the script runs on, by the same path.
+   - **What it reads:** every page, two at a time, then each page on the site those pages link to, once, for its status.
+   - **Requests:** GET only, to that site only, with your sign-in. Nothing is sent anywhere else.
+   - **Stop** keeps what was read so far.
+   - **What it saves:** one JSON file. Each page keeps the scripts QA reads (every `<script src>`, the `digitalData` object, JSON-LD) and drops styles, SVG and other inline scripts, so a few hundred pages make a few megabytes. The file can hold unpublished copy.
+3. **Import** the file under **QA → Site script**.
+   - **Every page gets every check a pasted page gets.** Each page is judged where it was read, with the script's sitemap and the statuses of its same-site links. The environment comes from the page's own host: Tridion preview, or AEM publish (test site).
+   - **Results show as a crawl:** a row per page, with status, load time (from your browser), title format, Form ID and form market, fixes, checks, broken links and TCM ID / Open in AEM.
+   - **The usual crawl tools apply:** the filters, the CSV, the broken-links table, and a click on any row for that page's full report.
+   - **Above the pages, Link integrity across the site:**
+     - **Cards that link nowhere** (fix), by card: heading and link text, then the pages it is on, with area and teaser ID. The site has dropped these links, so where each pointed cannot be read from it. To name a card's removed target, paste that page and its author HTML into Pasted page.
+     - **Links to pages that are gone** (fix), by the page they point to: 404 or 410.
+     - **Internal paths** (fix), by URL. An internal path that also answers 404 is listed here only.
+     - **Links the sitemap does not list** (check), by path. A 404 link is listed under gone pages instead.
+     - Link integrity exports as its own CSV and JSON.
 
-   Pages that did not answer 200 are listed as not read. Click any page for its full QA report: the link checks hold, while checks that read scripts do not, since the scan removed them. The report exports as CSV (a row per finding) and JSON (the groups, without page HTML).
+   Only links to the scanned site are checked, because the script reads that site alone. Pages that did not answer 200 are listed and not judged.
 
 ### Live URL and crawl
 
@@ -336,12 +344,12 @@ Assets now live in Adobe DAM whichever CMS serves the page, so a `adobecqms.net`
 ## Structure
 
 ```
-index.html                    UI, three tabs — Analyse, QA, Site scan
+index.html                    UI, two tabs — Analyse, QA (pasted page, Live URL, crawl, site script)
 login.html, login.js          the password page, once a backend is configured
 bookmarklet.html, .js         the bookmarklet's install page
-site-scan.html, .js           the Site scan's install page: a bookmarklet and the same code for the console
-site-scan-snippet.js          the Site scan itself, run on a site behind sign-in: reads, never judges
-sitescan.js                   a Site scan file judged page by page with qa.js, then grouped across the site
+site-scan.html, .js           the site script's install page: a bookmarklet and the same code for the console
+site-scan-snippet.js          the site script itself, run on a site behind sign-in: reads, never judges
+sitescan.js                   a site script's file judged page by page with qa.js: crawl rows, link integrity
 gate.js                       hides the tool until the sign-in is checked
 app.js                        renders what the modules return — no analysis of its own
 backend-client.js             the browser's one way to the backend: sign-in, fetch, crawl, link status

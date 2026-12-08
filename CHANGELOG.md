@@ -2,6 +2,18 @@
 
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
+## 2026-12-08a — Site script: every QA check, across a whole site behind sign-in
+
+- **Site script now under QA.** "What to QA" gains a fourth source, **Site script**, which replaces the Site scan tab. It is offered even with no backend.
+- **Every QA check on every page.** The script now keeps the scripts the checks read (`<script src>`, `digitalData`, JSON-LD). Title format, metadata, hreflang, H1, images, link text, forms and their market, and link integrity all run on each page.
+- **Results show as a crawl:**
+  - a row per page, with filters and the CSV;
+  - a broken-links table;
+  - each page's full report;
+  - link integrity across the site above the table.
+- **Tridion preview too.** The script finds the sitemap from `robots.txt`, then `/sitemap.xml`, and reads live-host sitemap entries on the preview site. You can paste a list of URLs instead.
+- **Load time** for each page, as measured in your browser.
+
 ## 2026-12-04b — Site scan: link integrity across a whole site behind sign-in
 
 - **Site scan** (`site-scan.html`): a scanner to run in your signed-in tab on a site the tool cannot fetch, such as the AEM test site. It installs as a bookmarklet, or as code to paste into the console.

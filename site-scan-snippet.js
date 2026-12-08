@@ -1,24 +1,30 @@
-/* site-scan-snippet.js — WCM Helper's Site scan, run on a site behind sign-in.
+/* site-scan-snippet.js — WCM Helper's site script, run on a site behind sign-in.
  *
  * The AEM test site sits behind Microsoft sign-in, so neither WCM Helper nor
  * its backend can fetch it. This runs inside your own signed-in tab on that
  * site instead (as a bookmarklet, or pasted into the console — see
  * site-scan.html), and only reads:
  *
- *   1. the site's sitemap (it asks which, and guesses from the page's path:
- *      /en-mo/… → /content/frontlines/mo/en.sitemap.xml);
+ *   1. the site's sitemap. It asks which, and suggests one: on an AEM page
+ *      the path gives it (/en-mo/… → /content/frontlines/mo/en.sitemap.xml);
+ *      elsewhere — a Tridion preview site — it reads the Sitemap: lines of
+ *      the site's robots.txt, then tries /sitemap.xml. A list of page URLs
+ *      on the site can be given instead;
  *   2. every page the sitemap lists, two at a time;
  *   3. every distinct page on the same site those pages link to, once, for
  *      its status — so a link to an unpublished page that was not stripped
  *      shows up as the 404 it is.
  *
  * GET only, on this site's own origin, with your own sign-in. Nothing is
- * sent anywhere: the result is one JSON file, downloaded, which WCM Helper's
- * Site scan tab imports and judges with the same checks as a single page.
+ * sent anywhere: the result is one JSON file, downloaded, which WCM Helper
+ * imports under QA → Site script and judges with every check a single
+ * pasted page gets.
  * The checks themselves are not in here — this file only collects.
  *
- * Each page is kept slimmed: no scripts, styles, SVG or comments, and no
- * image srcset, so a few hundred pages make a file of a few megabytes.
+ * Each page is kept slimmed for size: no styles, SVG, comments or image
+ * srcset, and only the scripts QA reads — every <script src> (a form's
+ * embed or publish script), the digitalData object, JSON-LD. A few hundred
+ * pages make a file of a few megabytes, and every QA check runs on them.
  */
 (function () {
   'use strict';
@@ -35,22 +41,35 @@
   var run = window.__wcmScan = { running: true, stop: false };
   var origin = location.origin;
 
+  var AUTO = 'find it (robots.txt, then /sitemap.xml)';
+
+  // An AEM page names its own sitemap by its path; anything else is found.
   function guessSitemap() {
     var p = location.pathname;
     var short = /^\/([a-z]{2})-([a-z]{2})(?=[\/.]|$)/i.exec(p);
     if (short) return '/content/frontlines/' + short[2].toLowerCase() + '/' + short[1].toLowerCase() + '.sitemap.xml';
     var raw = /^\/content\/frontlines\/([^\/]+)\/([a-z]{2})(?=[\/.]|$)/i.exec(p);
     if (raw) return '/content/frontlines/' + raw[1] + '/' + raw[2] + '.sitemap.xml';
-    return '/sitemap.xml';
+    return AUTO;
   }
 
-  var answer = window.prompt('WCM Helper site scan — read-only, GET requests on ' + origin + ' only.\n\nSitemap to read:', guessSitemap());
+  var answer = window.prompt('WCM Helper site scan — read-only, GET requests on ' + origin + ' only.\n\n' +
+    'Sitemap to read — or paste the page URLs to check instead, separated by spaces:', guessSitemap());
   if (answer === null) { run.running = false; return; }
-  var sitemapUrl;
-  try { sitemapUrl = new URL(String(answer).trim() || guessSitemap(), origin); } catch (e) { sitemapUrl = null; }
-  if (!sitemapUrl || sitemapUrl.origin !== origin) {
+  answer = String(answer).trim();
+  var tokens = answer && answer !== AUTO ? answer.split(/[\s,]+/).filter(Boolean) : [];
+  // One address that names a sitemap is a sitemap; anything else is a list of pages.
+  var isList = tokens.length > 1 || (tokens.length === 1 && !/sitemap|\.xml(\?|$)/i.test(tokens[0]));
+  var sitemapUrl = null, pageList = null;
+  try {
+    if (isList) pageList = tokens.map(function (t) { return new URL(t, origin); });
+    else if (tokens.length) sitemapUrl = new URL(tokens[0], origin);
+  } catch (e) { pageList = null; sitemapUrl = null; tokens = ['bad']; }
+  var offSite = (sitemapUrl && sitemapUrl.origin !== origin) ||
+    (pageList && pageList.some(function (u) { return u.origin !== origin; })) || (tokens.length && !sitemapUrl && !pageList);
+  if (offSite) {
     run.running = false;
-    window.alert('The sitemap has to be on this site (' + origin + ') — the scan reads this site only.');
+    window.alert('Every address has to be on this site (' + origin + ') — the scan reads this site only.');
     return;
   }
 
@@ -117,7 +136,14 @@
   function slim(html) {
     return String(html)
       .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<(script|style|noscript|template|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+      // The scripts QA reads stay: an embed or publish script (src), the
+      // digitalData object, JSON-LD. Other inline scripts are dropped.
+      .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, function (m, attrs, body) {
+        if (/\ssrc\s*=/i.test(attrs)) return '<script' + attrs + '></script>';
+        if (body.length < 200000 && (/application\/ld\+json/i.test(attrs) || /digitalData|tfa_|formassembly/i.test(body))) return m;
+        return '';
+      })
+      .replace(/<(style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
       .replace(/\s(srcset|sizes|data-srcset)\s*=\s*("[^"]*"|'[^']*')/gi, '')
       .replace(/[ \t]*\n\s*/g, '\n')
       .replace(/[ \t]{2,}/g, ' ');
@@ -164,38 +190,68 @@
   }
 
   var started = new Date().toISOString();
-  var result = { type: 'wcm-site-scan', format: FORMAT, origin: origin, sitemap: sitemapUrl.href,
+  var result = { type: 'wcm-site-scan', format: FORMAT, origin: origin, sitemap: sitemapUrl ? sitemapUrl.href : null,
     sitemapUrls: [], startedAt: started, finishedAt: null, partial: false, notes: [], pages: [], links: [] };
 
-  say('Reading the sitemap…', sitemapUrl.href);
-  get(sitemapUrl.href).then(function (res) {
-    if (res.status !== 200) throw new Error('the sitemap answered ' + (res.status || res.error || 'nothing'));
-    var locs = locsIn(res.text);
-    if (!/<sitemapindex\b/i.test(res.text)) return locs;
-    // A sitemap index: read each sitemap it names, on this site.
-    var all = [];
-    var children = locs.map(here).filter(Boolean).slice(0, 50);
-    return pool(children, AT_ONCE, function (child) {
-      return get(child).then(function (r) { if (r.status === 200) all = all.concat(locsIn(r.text)); });
-    }, function (n) { say('Reading the sitemap index…', n + ' of ' + children.length + ' sitemaps'); }).then(function () { return all; });
-  }).then(function (locs) {
-    result.sitemapUrls = locs;
+  // A sitemap, or a sitemap index, read to the page URLs it lists.
+  function readSitemap(url) {
+    return get(url).then(function (res) {
+      if (res.status !== 200) throw new Error('the sitemap ' + url + ' answered ' + (res.status || res.error || 'nothing'));
+      var locs = locsIn(res.text);
+      if (!/<sitemapindex\b/i.test(res.text)) return locs;
+      var all = [];
+      var children = locs.map(here).filter(Boolean).slice(0, 50);
+      return pool(children, AT_ONCE, function (child) {
+        return get(child).then(function (r) { if (r.status === 200) all = all.concat(locsIn(r.text)); });
+      }, function (n) { say('Reading the sitemap index…', n + ' of ' + children.length + ' sitemaps'); }).then(function () { return all; });
+    });
+  }
+
+  // Where the pages come from: the list given, the sitemap given, or the
+  // sitemaps the site's robots.txt names, else /sitemap.xml.
+  function pagesToRead() {
+    if (pageList) {
+      result.sitemap = null;
+      result.notes.push('Pages from a list of ' + pageList.length + ' URL' + (pageList.length === 1 ? '' : 's') + ', not a sitemap.');
+      return Promise.resolve(pageList.map(function (u) { return u.href; }));
+    }
+    if (sitemapUrl) { say('Reading the sitemap…', sitemapUrl.href); return readSitemap(sitemapUrl.href); }
+    say('Finding the sitemap…', origin + '/robots.txt');
+    return get(origin + '/robots.txt').then(function (r) {
+      var named = [], m, re = /^\s*sitemap\s*:\s*(\S+)/gim;
+      if (r.status === 200) while ((m = re.exec(r.text)) !== null) { var u = here(m[1]); if (u && named.indexOf(u) === -1) named.push(u); }
+      if (!named.length) named = [origin + '/sitemap.xml'];
+      result.sitemap = named.join(' ');
+      var all = [];
+      return named.reduce(function (chain, u) {
+        return chain.then(function () {
+          say('Reading the sitemap…', u);
+          return readSitemap(u).then(function (locs) { all = all.concat(locs); }, function (err) { result.notes.push(err.message); });
+        });
+      }, Promise.resolve()).then(function () { return all; });
+    });
+  }
+
+  pagesToRead().then(function (locs) {
+    // A list of pages is not a sitemap: nothing is "not in the sitemap" then.
+    result.sitemapUrls = pageList ? [] : locs;
     var seen = {}, pages = [];
     locs.forEach(function (loc) {
       var u = here(loc);
       if (u && !seen[u]) { seen[u] = true; pages.push(u); }
     });
-    if (!pages.length) throw new Error('the sitemap lists no pages');
+    if (!pages.length) throw new Error(pageList ? 'no pages were given' : 'the sitemap lists no pages' + (result.notes.length ? ' (' + result.notes.join('; ') + ')' : ''));
     if (pages.length > MAX_PAGES) {
       result.notes.push('The sitemap lists ' + pages.length + ' pages; the first ' + MAX_PAGES + ' were read.');
       pages = pages.slice(0, MAX_PAGES);
     }
     var byUrl = {};
     return pool(pages, AT_ONCE, function (url) {
+      var t0 = Date.now();
       return get(url).then(function (r) {
         var isHtml = /html/i.test(r.type) || /^\s*<(!doctype|html)/i.test(r.text);
-        var p = { url: url, finalUrl: r.finalUrl, status: r.status, title: isHtml ? titleOf(r.text) : null,
-          html: isHtml ? slim(r.text) : null };
+        var p = { url: url, finalUrl: r.finalUrl, status: r.status, ms: Date.now() - t0, bytes: r.text.length,
+          title: isHtml ? titleOf(r.text) : null, html: isHtml ? slim(r.text) : null };
         if (r.error) p.error = r.error;
         result.pages.push(p);
         byUrl[url] = byUrl[r.finalUrl] = p;
@@ -251,7 +307,7 @@
     button.textContent = 'Close';
     var mb = (json.length / 1048576).toFixed(1);
     say((result.partial ? 'Stopped — saved ' : 'Done — ') + result.pages.length + ' pages, ' + result.links.length + ' links',
-      name + ' (' + mb + ' MB) is downloading. Import it in WCM Helper → Site scan.' +
+      name + ' (' + mb + ' MB) is downloading. Import it in WCM Helper: QA → Site script → Import results.' +
       (json.length > 25 * 1048576 ? ' It is large; the import may take a while.' : ''));
   }
 }());
