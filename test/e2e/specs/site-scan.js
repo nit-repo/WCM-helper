@@ -1,8 +1,12 @@
-// The Site scan: the install page builds the scanner; the scanner runs on a
-// stand-in AEM test site (its sitemap by content path, the real Macao dead
-// card, a link to a removed page, a header link to an experience fragment —
-// those last two MADE UP) and downloads one file; the Site scan tab imports
-// it and groups what it found.
+// The site script: the install page builds it; it runs on a stand-in AEM
+// test site and a stand-in Tridion preview site and downloads one file
+// each; QA → Site script imports the file and shows every QA check on every
+// page as a crawl, with link integrity across the site above it.
+//
+// Stand-ins: the AEM test site carries the real Macao dead card; its link
+// to a removed page and its header link to an experience fragment are MADE
+// UP. The Tridion preview site serves the real Bahrain builders page; its
+// contact page, wrong form id and link to a missing page are MADE UP.
 'use strict';
 
 const fs = require('fs');
@@ -14,64 +18,84 @@ module.exports = async function (t) {
   await install.waitForFunction(() => /^javascript:/.test(document.getElementById('scan-link').getAttribute('href')));
   const code = await install.inputValue('#scan-code');
   const href = await install.getAttribute('#scan-link', 'href');
-  t.check('the install page builds the bookmarklet from the scanner\'s code',
+  t.check('the install page builds the bookmarklet from the script\'s code',
     decodeURIComponent(href.replace(/^javascript:/, '')) === code && /wcm-site-scan/.test(code));
-  t.check('the scanner only sends GET requests', /method: 'GET'/.test(code) && !/method: '(POST|PUT|DELETE|PATCH)'/i.test(code));
+  t.check('the script only sends GET requests', /method: 'GET'/.test(code) && !/method: '(POST|PUT|DELETE|PATCH)'/i.test(code));
   await install.close();
 
-  // On the test site, signed in: run it, take the suggested sitemap.
-  const site = await t.page();
-  await site.goto(t.harness.site('prod-corp-publish.kone.com', '/en-mo/contact.html'));
-  let suggested = null;
-  site.on('dialog', d => { suggested = d.defaultValue(); d.accept(d.defaultValue()); });
-  const [download] = await Promise.all([site.waitForEvent('download', { timeout: 30000 }), site.evaluate(code)]);
-  t.check('it suggests the sitemap from the page\'s path', suggested === '/content/frontlines/mo/en.sitemap.xml', suggested);
-  const file = await download.path();
-  const scan = JSON.parse(fs.readFileSync(file, 'utf8'));
-  t.check('it read both pages the sitemap lists',
-    scan.pages.length === 2 && scan.pages.every(p => p.status === 200), JSON.stringify(scan.pages.map(p => [p.url, p.status])));
-  t.check('pages are kept without scripts', scan.pages.every(p => !/<script/i.test(p.html)));
-  t.check('the removed page a link points to answered 404',
-    scan.links.some(l => /\/en-mo\/maintenance-service\/elevator-maintenance\.html$/.test(l.url) && l.status === 404), JSON.stringify(scan.links));
-  await site.waitForFunction(() => /Done — 2 pages/.test((document.getElementById('__wcmscan__') || {}).textContent || ''));
-  t.check('the overlay says it is done and what to do next',
-    /Import it in WCM Helper → Site scan/.test(await site.textContent('#__wcmscan__')));
-  await site.close();
+  // Run the script on a site; take what it suggests; return the file.
+  async function runOn(url) {
+    const site = await t.page();
+    await site.goto(url, { waitUntil: 'domcontentloaded' });
+    let suggested = null;
+    site.on('dialog', d => { suggested = d.defaultValue(); d.accept(d.defaultValue()); });
+    const [download] = await Promise.all([site.waitForEvent('download', { timeout: 30000 }), site.evaluate(code)]);
+    const file = await download.path();
+    await site.waitForFunction(() => /Done — /.test((document.getElementById('__wcmscan__') || {}).textContent || ''));
+    const overlay = await site.textContent('#__wcmscan__');
+    await site.close();
+    return { file, suggested, overlay, scan: JSON.parse(fs.readFileSync(file, 'utf8')) };
+  }
 
-  // WCM Helper: the Site scan tab imports the file.
+  // ── The AEM test site ──
+  const aem = await runOn(t.harness.site('prod-corp-publish.kone.com', '/en-mo/contact.html'));
+  t.check('AEM: it suggests the sitemap from the page\'s path', aem.suggested === '/content/frontlines/mo/en.sitemap.xml', aem.suggested);
+  t.check('AEM: it read both pages the sitemap lists',
+    aem.scan.pages.length === 2 && aem.scan.pages.every(p => p.status === 200), JSON.stringify(aem.scan.pages.map(p => [p.url, p.status])));
+  t.check('AEM: the removed page a link points to answered 404',
+    aem.scan.links.some(l => /\/en-mo\/maintenance-service\/elevator-maintenance\.html$/.test(l.url) && l.status === 404), JSON.stringify(aem.scan.links));
+  t.check('the overlay says where to import it', /QA → Site script → Import results/.test(aem.overlay), aem.overlay);
+
+  // ── A Tridion preview site ──
+  const tri = await runOn(t.harness.site('preview.kone.bh', '/en/contact/'));
+  t.check('Tridion: it offers to find the sitemap itself', /^find it/.test(tri.suggested || ''), tri.suggested);
+  t.check('Tridion: the sitemap came from robots.txt, and its live-host pages were read on the preview site',
+    /\/sitemap\.xml$/.test(tri.scan.sitemap) && tri.scan.pages.length === 2 &&
+    tri.scan.pages.every(p => p.status === 200 && /^http:\/\/preview\.kone\.bh:\d+\/en\//.test(p.url)), JSON.stringify(tri.scan.pages.map(p => [p.url, p.status])));
+  const contact = tri.scan.pages.find(p => /\/en\/contact\/$/.test(p.url)) || {};
+  t.check('Tridion: the scripts QA reads are kept, others dropped',
+    /var digitalData/.test(contact.html) && /tfaforms\.net\/publish\/758/.test(contact.html) && !/dropped by the script/.test(contact.html), (contact.html || '').slice(0, 300));
+
+  // ── QA → Site script ──
   const page = await t.qaPage();
-  await page.click('#tab-scan');
-  t.check('the Site scan tab shows its own card, not the brief', await page.isVisible('#scan-input') && !(await page.isVisible('#brief-card')));
-  await page.setInputFiles('#scan-file', file);
-  await page.waitForFunction(() => /Cards that link nowhere/.test(document.getElementById('output').textContent));
-  const text = await t.output(page);
+  await page.click('[data-source="script"]');
+  t.check('the Site script panel shows, and no brief', await page.isVisible('#script-panel') && !(await page.isVisible('#brief-card')));
+
+  await page.setInputFiles('#script-file', tri.file);
+  await page.waitForFunction(() => /Site script — preview\.kone\.bh/.test(document.getElementById('output').textContent));
+  let text = await t.output(page);
   const grab = re => (text.match(re) || [''])[0];
-  // Gone: the removed page, and the experience-fragment path, which this
-  // stand-in does not serve either. The second is reported as an internal path.
-  t.check('2 pages read, 2 linked pages gone', /Pages2 read/.test(text) && /2 gone/.test(text), grab(/Pages[^\n]{0,60}/) + ' / ' + grab(/Linked pages[^\n]{0,60}/));
-  t.check('the dead card, grouped by card', /"Learn more" on the card "Full transparency" — 1 page/.test(text), grab(/Cards that link nowhere[^\n]{0,160}/));
-  t.check('the link to the removed page, grouped by where it points',
-    /Links to pages that are gone — 1[\s\S]*\/en-mo\/maintenance-service\/elevator-maintenance\.html — 1 page/.test(text));
-  t.check('the header\'s experience-fragment link is an internal path, reported once',
-    /Internal paths — 1/.test(text) && /experience-fragments\/frontlines\/mo\/en\/site\/header\/master\.html — 1 page/.test(text));
-  t.check('nothing else is missing from the sitemap', /Links the sitemap does not listNone found/.test(text), grab(/Links the sitemap does not list[^\n]{0,80}/));
+  t.check('Tridion: a row per page, as a crawl', /2 pages · 2 ok/.test(text), grab(/\d+ pages ·[^\n]{0,120}/));
+  t.check('Tridion: the wrong form id is found from digitalData and the embed script',
+    await page.evaluate(() => [...document.querySelectorAll('table.crawl tbody tr')].some(tr => /\/en\/contact\//.test(tr.textContent) && /wrong/.test(tr.textContent) && /758/.test(tr.textContent))));
+  t.check('Tridion: the builders page\'s form id is right', await page.evaluate(() =>
+    [...document.querySelectorAll('table.crawl tbody tr')].some(tr => /builders/.test(tr.textContent) && /right/.test(tr.textContent) && /821/.test(tr.textContent))));
+  t.check('Tridion: the link to the missing page is broken', /Broken links — 1/.test(text) && /\/en\/gone\//.test(text), grab(/Broken links —[^\n]{0,120}/));
 
-  // A page from the report opens its own QA report, and comes back.
-  await page.click('details.scan-item summary');
-  await page.click('details.scan-item [data-scan-page]');
-  await page.waitForFunction(() => /Back to the site scan/.test(document.getElementById('output').textContent));
+  // One page's full report, and back.
+  await page.click('tr[data-row] >> text=/en/contact/');
+  await page.waitForFunction(() => /Back to the site script results/.test(document.getElementById('output').textContent));
   const one = await t.output(page);
-  t.check('the page\'s own report shows the dead card and the broken link',
-    /Dead CTA/.test(one) && /Broken link \(KONE\)/.test(one) && /answered 404/.test(one));
-  await page.click('#scan-back');
-  await page.waitForFunction(() => /Cards that link nowhere/.test(document.getElementById('output').textContent));
-  t.check('Back returns to the site scan', true);
+  t.check('a row opens the page\'s full QA report: Tridion preview, Bahrain, every category',
+    /Tridion preview/.test(one) && /MarketBahrain/.test(one) && /Form Assembly ID/.test(one) && /Broken link \(KONE\)/.test(one) && /Metadata/.test(one));
+  await page.click('#crawl-back');
+  await page.waitForFunction(() => /Site script — preview\.kone\.bh/.test(document.getElementById('output').textContent));
+  const csv = await t.downloadText(page, () => page.click('#crawl-csv'));
+  t.check('the crawl CSV has a row per page, with the form id', csv.split('\r\n').length === 3 && /"758"/.test(csv), csv.split('\r\n')[2]);
 
-  const csv = await t.downloadText(page, () => page.click('#scan-csv'));
-  t.check('the CSV has a row per finding, with page, area and teaser ID',
-    /Cards that link nowhere,fix,"""Learn more"" on the card ""Full transparency""",http:\/\/prod-corp-publish\.kone\.com:\d+\/content\/frontlines\/mo\/en\/modernization\/elevator-modernization\/elevator-upgrades\.html,body,/.test(csv) &&
-    /kone-teaser-7ffd379404/.test(csv), csv.slice(0, 400));
+  // The AEM file, imported over it: link integrity above the pages.
+  await page.setInputFiles('#script-file', aem.file);
+  await page.waitForFunction(() => /Site script — prod-corp-publish\.kone\.com/.test(document.getElementById('output').textContent));
+  text = await t.output(page);
+  t.check('AEM: link integrity, the dead card grouped by card', /Cards that link nowhere — 1/.test(text) &&
+    /"Learn more" on the card "Full transparency" — 1 page/.test(text), grab(/Link integrity[^\n]{0,200}/));
+  t.check('AEM: the experience-fragment link is an internal path, reported once', /Internal paths — 1/.test(text));
+  t.check('AEM: the page is labelled AEM publish (test site)', await page.evaluate(() => {
+    document.querySelector('[data-row]').click();
+    return /AEM publish \(test site\)/.test(document.getElementById('output').textContent);
+  }));
+  await page.click('#crawl-back');
   const json = JSON.parse(await t.downloadText(page, () => page.click('#scan-json')));
-  t.check('the JSON holds the groups, not the pages\' HTML',
+  t.check('the link-integrity JSON holds the groups, not the pages\' HTML',
     json.groups.length === 4 && json.totals.read === 2 && !JSON.stringify(json).includes('<main>'), JSON.stringify(json.totals));
 };

@@ -18,7 +18,9 @@ module.exports = async function (t) {
   t.check('the tool opens with no sign-in and no Sign out', /\/index\.html$/.test(new URL(page.url()).pathname) && !(await page.isVisible('#signout-btn')));
 
   await page.click('#tab-qa');
-  t.check('Live URL and Crawl are not offered', !(await page.isVisible('#qa-source')));
+  t.check('Live URL and Crawl are not offered; the site script is',
+    !(await page.isVisible('[data-source="live"]')) && !(await page.isVisible('[data-source="crawl"]')) &&
+    await page.isVisible('[data-source="script"]') && await page.isVisible('#compare-input'));
   t.check('the Page card says nothing leaves the browser', /^Nothing leaves the browser\./.test(await page.textContent('#page-hint')));
 
   // Without a pasted sitemap there are no link suggestions, and it says how to get them.

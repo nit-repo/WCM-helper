@@ -1,10 +1,12 @@
-/* sitescan.js — the Site scan report: a scan file from site-scan-snippet.js,
- * judged page by page with QA's own checks, then grouped across the site.
+/* sitescan.js — a site script's file (site-scan-snippet.js, run in the
+ * user's signed-in tab on the AEM test site or a Tridion preview site),
+ * judged page by page with QA's own checks, for QA → Site script.
  *
- * The snippet only collects (each page's HTML, and the status of every
+ * The script only collects (each page's HTML, and the status of every
  * same-site page they link to); every rule lives in qa.js, so a page reads
- * the same here as it does pasted into QA on its own. What this adds is the
- * site-wide view:
+ * the same here as it does pasted into QA on its own. toCrawl() shapes the
+ * pages as crawl rows, so the crawl's table, filters, CSV and per-page
+ * reports show them; judge() adds the link-integrity view across the site:
  *
  *   Dead CTAs        by card (heading + link text), then the pages it is on.
  *                    The test site has dropped the card's link, so the page
@@ -84,10 +86,9 @@
     return runPage(p, qa, statusIndex(scan), sitemapOf(scan));
   }
 
-  // One page through QA, keeping the link-integrity findings.
-  function judgePage(p, qa, statusByUrl, sitemap) {
+  // One page's QA result, keeping the link-integrity findings.
+  function judgePage(p, r) {
     var base = p.finalUrl || p.url;
-    var r = runPage(p, qa, statusByUrl, sitemap);
     var cat = r.categories.filter(function (c) { return c.id === 'links'; })[0];
     var found = (cat ? cat.deviations : []).filter(function (d) { return groupOf(d); });
     // One URL, one row: an internal path that also answers 404 is reported
@@ -105,16 +106,26 @@
     return { findings: found, environment: r.facts.environment.label };
   }
 
-  function judge(scan, qa) {
+  // Each page that was read, through QA once. Null where a page was not read.
+  function results(scan, qa) {
     var statusByUrl = statusIndex(scan);
     var sitemap = sitemapOf(scan);
+    return scan.pages.map(function (p) {
+      return p.html && p.status === 200 ? runPage(p, qa, statusByUrl, sitemap) : null;
+    });
+  }
+
+  // The link-integrity groups across the site. Pass the pages' QA results
+  // when they were already run, so no page is judged twice.
+  function judge(scan, qa, ran) {
+    ran = ran || results(scan, qa);
     var groups = {};
     GROUPS.forEach(function (g) { groups[g[0]] = {}; });
     var pages = scan.pages.map(function (p, i) {
       var row = { index: i, url: p.url, path: pathOf(p.url), status: p.status, title: p.title || null,
         fix: 0, check: 0, read: !!(p.html && p.status === 200) };
       if (!row.read) return row;
-      var judged = judgePage(p, qa, statusByUrl, sitemap);
+      var judged = judgePage(p, ran[i]);
       judged.findings.forEach(function (d) {
         var g = groupOf(d);
         if (d.severity === 'check') row.check++; else row.fix++;
@@ -168,6 +179,42 @@
     };
   }
 
+  // The scan as a crawl: one row per page in the shape qa.crawlRow gives a
+  // crawled page, so the crawl's table, filters, CSV and per-page reports
+  // all work on it; the same-site link statuses as the crawl's link pass;
+  // and the link-integrity groups, from the same QA results.
+  function toCrawl(scan, qa) {
+    var ran = results(scan, qa);
+    var site = String(scan.origin || '').replace(/^https?:\/\//, '');
+    var statuses = {}, sources = {};
+    scan.links.forEach(function (l) {
+      if (!l || !l.url) return;
+      var v = verdictOf(l);
+      statuses[l.url] = { url: l.url, status: l.status || null, verdict: v.verdict, reason: v.reason || ('answered ' + l.status) };
+    });
+    var rows = scan.pages.map(function (p, i) {
+      var r = ran[i];
+      if (!r) {
+        var v = p.status === 200 ? { verdict: 'unverified', reason: 'not an HTML page' } : verdictOf(p);
+        return { url: p.url, finalUrl: p.finalUrl || null, status: p.status || null,
+          verdict: v.verdict === 'ok' ? 'unverified' : v.verdict, reason: (v.reason || 'not read') + ' — not checked',
+          breaks: 0, checks: 0, known: 0, redirects: 0, site: site, index: i };
+      }
+      var live = { url: p.url, finalUrl: p.finalUrl || p.url, status: p.status, verdict: 'ok', redirects: [],
+        ms: p.ms == null ? null : p.ms, ttfbMs: null, redirectMs: 0, bytes: p.bytes || null };
+      var row = qa.crawlRow(r, live);
+      row.result = r;
+      row.site = site;
+      row.index = i;
+      var mine = qa.linksToCheck(p.html, p.finalUrl || p.url).filter(function (u) { return statuses[u]; });
+      mine.forEach(function (u) { (sources[u] = sources[u] || []).push(p.url); });
+      row.brokenLinks = mine.filter(function (u) { return statuses[u].verdict === 'dead'; }).length;
+      return row;
+    });
+    var n = Object.keys(statuses).length;
+    return { rows: rows, links: { total: n, done: n, statuses: statuses, sources: sources }, report: judge(scan, qa, ran) };
+  }
+
   function csvCell(v) {
     var s = v == null ? '' : String(v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -205,5 +252,5 @@
     }, null, 2);
   }
 
-  return { parse: parse, judge: judge, pageReport: pageReport, csv: csv, json: json, verdictOf: verdictOf, GROUPS: GROUPS };
+  return { parse: parse, judge: judge, toCrawl: toCrawl, pageReport: pageReport, csv: csv, json: json, verdictOf: verdictOf, GROUPS: GROUPS };
 }));

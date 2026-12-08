@@ -122,6 +122,26 @@ function fakeSites(req, res) {
     return html(page('Page | KONE Belgique', '<h1>BE</h1>', canonical('https://www.kone.be' + url), 'fr'));
   }
 
+  // A Tridion preview site (preview.kone.bh), for the site script. Its
+  // robots.txt names a sitemap on the live host, as Tridion's do; the
+  // builders page is the real one, its canonical moved to the preview host.
+  // The contact page and its wrong form id (758; Bahrain uses 821) and the
+  // link to a missing page are MADE UP.
+  if (host === 'preview.kone.bh') {
+    if (url === '/robots.txt') return send(200, 'text/plain', 'User-agent: *\nSitemap: https://www.kone.bh/sitemap.xml');
+    if (url === '/sitemap.xml') return send(200, 'application/xml', '<urlset><url><loc>https://www.kone.bh/en/new-buildings/elevators/builders/</loc></url>' +
+      '<url><loc>https://www.kone.bh/en/contact/</loc></url></urlset>');
+    if (url === '/en/new-buildings/elevators/builders/') return html(fixture('kone-bh-builders.html').split('https://www.kone.bh/').join('https://preview.kone.bh/'));
+    if (url === '/en/contact/') {
+      return html(page('Contact us - KONE Bahrain', '<h1>Contact us</h1><p><a href="/en/new-buildings/elevators/builders/">Builders</a> · ' +
+        '<a href="/en/gone/">Old page</a></p><script src="https://kone.tfaforms.net/publish/758"></script>',
+        canonical('https://preview.kone.bh/en/contact/') +
+        '<script>var digitalData = { page : { pageInfo : {"FormAssemblyId": "758", "indexOptions": "INDEX", "followLinksOptions": "FOLLOW"} } };</script>' +
+        '<script>window.tracking = { big: "dropped by the script" };</script>', 'en'));
+    }
+    return send(404, 'text/html', 'not found');
+  }
+
   // The AEM test site (prod-corp-publish.kone.com), for the Site scan. It is
   // behind sign-in for real; here it is open. Its sitemap lists pages by
   // content path, as AEM's does. The elevator-upgrades page carries the
