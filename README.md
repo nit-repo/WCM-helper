@@ -63,6 +63,7 @@ The AEM test site and Tridion preview sites are behind sign-in, so neither the t
      - Sitemap entries on the live host are read on the site the script runs on, by the same path.
    - **What it reads:** every page, two at a time, then each page on the site those pages link to, once, for its status.
    - **Requests:** GET only, to that site only, with your sign-in. Nothing is sent anywhere else.
+   - **Sign-in:** before reading anything, it checks that your sign-in reaches its own requests. If the site sends them to Microsoft sign-in, it stops and says to reload and run again. A page or link the site sends to sign-in during the scan is marked "sent to sign-in", not counted as broken. The console logs each one as a CORS error, which is expected. Ten in a row means the sign-in expired: it stops and saves what it read.
    - **Stop** keeps what was read so far.
    - **What it saves:** one JSON file. Each page keeps the scripts QA reads (every `<script src>`, the `digitalData` object, JSON-LD) and drops styles, SVG and other inline scripts, so a few hundred pages make a few megabytes. The file can hold unpublished copy.
 3. **Import** the file under **QA → Site script**.

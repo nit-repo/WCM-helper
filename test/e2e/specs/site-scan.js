@@ -45,6 +45,23 @@ module.exports = async function (t) {
   t.check('AEM: the removed page a link points to answered 404',
     aem.scan.links.some(l => /\/en-mo\/maintenance-service\/elevator-maintenance\.html$/.test(l.url) && l.status === 404), JSON.stringify(aem.scan.links));
   t.check('the overlay says where to import it', /QA → Site script → Import results/.test(aem.overlay), aem.overlay);
+  const signin = aem.scan.links.find(l => /\/en-mo\/needs-signin\.html$/.test(l.url)) || {};
+  t.check('AEM: a link the site sends to sign-in is recorded as that, not as broken',
+    signin.status === 0 && /^sent to sign-in/.test(signin.error || ''), JSON.stringify(signin));
+  t.check('the overlay counts what was sent to sign-in', /1 request was sent to sign-in/.test(aem.overlay), aem.overlay);
+
+  // A sign-in that does not reach the script: it stops before reading anything, and says why.
+  const lost = await t.page();
+  await lost.goto(t.harness.site('prod-corp-publish.kone.com', '/en-mo/session-test.html'), { waitUntil: 'domcontentloaded' });
+  lost.on('dialog', d => d.accept(d.defaultValue()));
+  let downloaded = false;
+  lost.on('download', () => { downloaded = true; });
+  await lost.evaluate(code);
+  await lost.waitForFunction(() => /The scan stopped/.test((document.getElementById('__wcmscan__') || {}).textContent || ''));
+  const stopped = await lost.textContent('#__wcmscan__');
+  t.check('no sign-in reaching the script: it stops at once, says why and what to do, and saves nothing',
+    /your sign-in is not reaching them/.test(stopped) && /Reload this page/.test(stopped) && !downloaded, stopped);
+  await lost.close();
 
   // ── A Tridion preview site ──
   const tri = await runOn(t.harness.site('preview.kone.bh', '/en/contact/'));

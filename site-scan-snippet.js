@@ -101,15 +101,26 @@
 
   // ─── READING ───────────────────────────────────────────────────────────
 
+  // A request the site answers by redirecting to another site — on the AEM
+  // test site, Microsoft sign-in — cannot be read: the browser blocks it
+  // (and logs a CORS error in the console). fetch() then fails without
+  // saying why, so it is recorded as what it almost always is.
+  var SENT_AWAY = 'sent to sign-in — the site redirected the request off the site, usually to Microsoft login (or the network failed)';
+  var LOST_SIGNIN = 'the site sent the script\'s requests to Microsoft sign-in, so your sign-in is not reaching them. ' +
+    'Reload this page (sign in again if it asks), then run the script straight away';
+  var sentAway = 0, sentAwayInARow = 0;
+
   function get(url) {
     return fetch(url, { method: 'GET', credentials: 'same-origin', redirect: 'follow', cache: 'no-store' })
       .then(function (res) {
         var type = res.headers.get('content-type') || '';
         return res.text().then(function (text) {
+          sentAwayInARow = 0;
           return { status: res.status, finalUrl: res.url || url, type: type, text: text };
         });
-      }, function (err) {
-        return { status: 0, finalUrl: url, type: '', text: '', error: String((err && err.message) || err) };
+      }, function () {
+        sentAway++; sentAwayInARow++;
+        return { status: 0, finalUrl: url, type: '', text: '', error: SENT_AWAY };
       });
   }
 
@@ -232,7 +243,18 @@
     });
   }
 
-  pagesToRead().then(function (locs) {
+  // First, this very page: the user just loaded it, so if the script's own
+  // request for it is sent to sign-in, the sign-in is not reaching the
+  // script, and every other request would go the same way.
+  function checkSignIn() {
+    say('Checking your sign-in reaches the script…', location.href);
+    return get(location.href.replace(/#.*$/, '')).then(function (r) {
+      if (!r.status) throw new Error(LOST_SIGNIN);
+      sentAway = 0;
+    });
+  }
+
+  checkSignIn().then(pagesToRead).then(function (locs) {
     // A list of pages is not a sitemap: nothing is "not in the sitemap" then.
     result.sitemapUrls = pageList ? [] : locs;
     var seen = {}, pages = [];
@@ -255,9 +277,19 @@
         if (r.error) p.error = r.error;
         result.pages.push(p);
         byUrl[url] = byUrl[r.finalUrl] = p;
+        // Ten in a row sent to sign-in: the sign-in has lapsed mid-scan.
+        if (sentAwayInARow >= 10 && !run.stop) { run.stop = true; run.lapsed = true; }
       });
-    }, function (n) { say('Reading pages… ' + n + ' of ' + pages.length, 'Two at a time, GET only. Stop keeps what was read.'); })
-      .then(function () { return byUrl; });
+    }, function (n) {
+      say('Reading pages… ' + n + ' of ' + pages.length, 'Two at a time, GET only. Stop keeps what was read.' +
+        (sentAway ? ' ' + sentAway + ' sent to sign-in so far.' : ''));
+    }).then(function () {
+      var read = result.pages.filter(function (p) { return p.status; }).length;
+      if (run.lapsed && !read) throw new Error(LOST_SIGNIN);
+      if (run.lapsed) result.notes.push('The site began sending the script\'s requests to sign-in after ' + read + ' pages, ' +
+        'so the scan stopped there — your sign-in probably expired. Reload the site and run the script again for the rest.');
+      return byUrl;
+    });
   }).then(function (byUrl) {
     if (run.stop) { result.partial = true; return null; }
     // Every same-site page the pages link to, once.
@@ -308,6 +340,9 @@
     var mb = (json.length / 1048576).toFixed(1);
     say((result.partial ? 'Stopped — saved ' : 'Done — ') + result.pages.length + ' pages, ' + result.links.length + ' links',
       name + ' (' + mb + ' MB) is downloading. Import it in WCM Helper: QA → Site script → Import results.' +
+      (sentAway ? ' ' + sentAway + ' request' + (sentAway === 1 ? ' was' : 's were') + ' sent to sign-in; the report marks them' +
+        ' (the console\'s CORS errors are those).' : '') +
+      (run.lapsed ? ' It stopped early: your sign-in expired.' : '') +
       (json.length > 25 * 1048576 ? ' It is large; the import may take a while.' : ''));
   }
 }());

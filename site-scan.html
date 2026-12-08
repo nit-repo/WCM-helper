@@ -158,13 +158,15 @@
         </li>
       </ol>
 
+      <p class="note"><strong>Sign-in.</strong> Before it reads anything, the script checks that your sign-in reaches its own requests. If the site sends them to Microsoft sign-in instead, it stops and says so. Reload the page, sign in again if asked, and run it straight away. A page or link the site still sends to sign-in during the scan is marked "sent to sign-in" in the report, not counted as broken. Your browser's console shows each of those as a "blocked by CORS policy" error from <code>login.microsoftonline.com</code>. That is expected, and the scan carries on. If ten in a row are sent to sign-in, your sign-in has probably expired: the script stops and saves what it read.</p>
+
       <p class="note">A few hundred pages take a few minutes and make a file of a few megabytes. The file holds each page's HTML, without styles and with only the scripts QA reads, including copy that may not be public yet. Keep it where you keep other pre-release material.</p>
 
       <p><a href="index.html">&larr; Back to WCM Helper</a></p>
     </main>
   </div>
 
-  <script src="site-scan.js?v=2026-12-08a"></script>
+  <script src="site-scan.js?v=2026-12-08b"></script>
 </body>
 
 </html>

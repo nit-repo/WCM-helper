@@ -2,6 +2,12 @@
 
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
+## 2026-12-08b — Site script: sign-in redirects
+
+- **Sign-in check first.** Before reading anything, the site script checks that your sign-in reaches its requests. If the site sends them to Microsoft sign-in, it stops at once and says to reload the page and run it again, instead of producing an empty scan.
+- **"Sent to sign-in" in the report.** A page or link the site redirects to sign-in during a scan is marked that way. It is not counted as broken, and not left as an unexplained "no answer". The overlay gives the count, and explains the CORS errors the browser logs for them.
+- **Expired sign-in.** Ten such redirects in a row means the sign-in expired mid-scan. The script stops, saves what it read, and notes where it stopped.
+
 ## 2026-12-08a — Site script: every QA check, across a whole site behind sign-in
 
 - **Site script now under QA.** "What to QA" gains a fourth source, **Site script**, which replaces the Site scan tab. It is offered even with no backend.
