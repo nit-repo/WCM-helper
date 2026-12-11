@@ -47,12 +47,14 @@ module.exports = async function (t) {
     frontlines: [...document.querySelectorAll('#crawl-frontlines .chip')].map(b => b.childNodes[0].textContent + ':' + b.querySelector('.n').textContent),
     tip: (document.querySelector('#crawl-frontlines .chip[data-value="ITIB"]') || {}).title
   }));
-  t.check('areas are EU, APM, AME', chips.areas.join(' ') === 'EU:25 APM:22 AME:3', chips.areas.join(' '));
-  t.check('the ten frontlines', chips.frontlines.join(' ') === 'ITIB:3 EEM:8 GIN:3 NORD:8 FBL:3 KANZ:2 KMTA:13 KSEA:6 KEI:1 USCA:3', chips.frontlines.join(' '));
+  // TBC: the markets added from the country selector, area and frontline not yet known.
+  t.check('areas are EU, APM, AME, and TBC for the new markets', chips.areas.join(' ') === 'EU:25 APM:26 AME:3 TBC:27', chips.areas.join(' '));
+  // KMTA and KSEA count Egypt, Indonesia, Vietnam and Thailand once per language.
+  t.check('the ten frontlines, and TBC', chips.frontlines.join(' ') === 'ITIB:3 EEM:8 GIN:3 NORD:8 FBL:3 KANZ:2 KMTA:14 KSEA:9 KEI:1 USCA:3 TBC:27', chips.frontlines.join(' '));
   t.check('a frontline\'s tooltip names its markets', chips.tip === 'ITIB — Italy, Spain, Portugal', chips.tip);
   await page.click('#crawl-frontlines .chip[data-value="ITIB"]');
   const picked = await page.textContent('#crawl-picked');
-  t.check('clicking ITIB picks its 3 markets', picked === '3 of 50 picked', picked);
+  t.check('clicking ITIB picks its 3 markets', picked === '3 of 81 picked', picked);
   await page.click('[data-pick="none"]');
 
   // A crawl URL list: a frontline code beside a URL, and a word that is neither.

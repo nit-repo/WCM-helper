@@ -947,7 +947,8 @@ test('97. header and footer must be KONE US\'s own: search, logo links and langu
 test('98. the crawl picker\'s areas and frontlines are KONE\'s own codes, and Australia and New Zealand are sites', function () {
   var r = config.sites.regions;
   assert.strictEqual(r.draft, false);
-  assert.deepStrictEqual(Object.keys(r.areas), ['EU', 'APM', 'AME']);
+  // TBC: markets added from the country selector whose area and frontline are not yet known.
+  assert.deepStrictEqual(Object.keys(r.areas), ['EU', 'APM', 'AME', 'TBC']);
   assert.deepStrictEqual(r.areas.EU, ['ITIB', 'EEM', 'GIN', 'NORD', 'FBL']);
   assert.deepStrictEqual(r.areas.APM, ['KANZ', 'KMTA', 'KSEA', 'KEI']);
   assert.deepStrictEqual(r.areas.AME, ['USCA']);

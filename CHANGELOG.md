@@ -2,6 +2,19 @@
 
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
+
+## 2026-12-11a — Every market on the country selector
+
+From the KONE GB country selector, compared with Crawl sites.
+
+- **UAE moved to `kone.com/en-ae`.** Its sitemap is read at `kone.com/en-ae/sitemap.xml`, the same pattern as KONE US and India. That address has not been checked from here. `kone.ae` pages still count as UAE's.
+- **Four sites split by language:** Egypt (EN/AR), Indonesia (ID/EN), Vietnam (VI/EN) and Thailand (EN/TH). Each language has its own entry, so it can have its own form ID and site name. Both languages keep today's values until those are confirmed, so no result changes.
+- **18 markets added, 27 site entries:** China, Hong Kong, Macao, Kazakhstan, Taiwan, Bosnia-Herzegovina, Bulgaria, Croatia, Cyprus, Greece, Hungary, Israel, Macedonia, Montenegro, Romania, Serbia, Ukraine, Mexico.
+  - Two-language sites get one entry per language.
+  - **Not filled in yet:** no form ID and no site name. Their pages are therefore not form-checked, and their titles score at most amber.
+  - **Crawl picker:** they are under a new **TBC** area and frontline until the team assigns them.
+- The backend may now fetch the new domains, because it reads the same registry.
+
 ## 2026-12-08b — Site script: sign-in redirects
 
 - **Sign-in check first.** Before reading anything, the site script checks that your sign-in reaches its requests. If the site sends them to Microsoft sign-in, it stops at once and says to reload the page and run it again, instead of producing an empty scan.
