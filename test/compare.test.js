@@ -2049,6 +2049,34 @@ test('150. a market can live under a path on a shared domain: kone.com/en-us is 
   assert.strictEqual(f.expected, '1488', 'a FormAssembly page on KONE US is still held to 1488');
 });
 
+test('151a. the country selector\'s markets (2026-12-11): UAE on kone.com/en-ae, four sites split by language, 18 more, Macao under Hong Kong', function () {
+  // UAE moved to kone.com/en-ae; kone.ae pages are still UAE's, as kone.in's are India's.
+  assert.strictEqual(marketAt('https://www.kone.com/en-ae/contact.html'), 'UAE');
+  assert.strictEqual(marketAt('https://www.kone.ae/contact/'), 'UAE', 'the former domain still resolves');
+  assert.strictEqual(marketAt('https://www.kone.com/en-us/contact.html'), 'United States', 'KONE US is untouched');
+  // Split by language, each keeping the one entry's form id and names.
+  assert.strictEqual(marketAt('https://www.kone.eg/en/contact/'), 'Egypt (EN)');
+  assert.strictEqual(marketAt('https://www.kone.eg/ar/contact/'), 'Egypt (AR)');
+  assert.strictEqual(marketAt('https://www.kone.co.id/id/kontak/'), 'Indonesia (ID)');
+  assert.strictEqual(marketAt('https://www.kone.vn/vi/'), 'Vietnam (VI)');
+  assert.strictEqual(marketAt('https://www.kone.co.th/th/'), 'Thailand (TH)');
+  var sites = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/sites.json'), 'utf8')).countries;
+  ['Egypt (EN)', 'Egypt (AR)'].forEach(function (m) { assert.strictEqual(sites[m].formAssemblyId, '818', m); });
+  // Hong Kong and Macao share kone.hk: the longer path wins.
+  assert.strictEqual(marketAt('https://www.kone.hk/zh/macao/contact/'), 'Macao (ZH)');
+  assert.strictEqual(marketAt('https://www.kone.hk/en/macao/'), 'Macao (EN)');
+  assert.strictEqual(marketAt('https://www.kone.hk/en/contact/'), 'Hong Kong (EN)');
+  // New markets resolve, and carry no form id or site name until the team gives them.
+  assert.strictEqual(marketAt('https://www.kone.hu/'), 'Hungary');
+  assert.strictEqual(marketAt('https://www.kone.mx/contacto/'), 'Mexico');
+  assert.strictEqual(marketAt('https://www.kone.com.ro/en/'), 'Romania (EN)');
+  ['Hungary', 'Mexico', 'China (ZH)', 'Macao (EN)', 'Ukraine'].forEach(function (m) {
+    assert.ok(!sites[m].formAssemblyId && !sites[m].siteNames.length && !sites[m].siteNamesDraft.length, m);
+  });
+  var f = registry.formIdFinding(null, registry.readPage(pageWith('https://www.kone.hu/kapcsolat/', DIGITALDATA_SCRIPT)));
+  assert.ok(!f.severity, 'a market with no form id is not form-checked');
+});
+
 test('151. shared language domains keep their rule: kone.be /fr and /nl, ambiguous without one; a multi-segment langPath matches, longest first', function () {
   assert.strictEqual(marketAt('https://www.kone.be/fr/contact/'), 'Belgium (FR)');
   assert.strictEqual(marketAt('https://www.kone.be/nl/contact/'), 'Belgium (NL)');

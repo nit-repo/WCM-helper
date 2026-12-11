@@ -153,11 +153,24 @@ function fakeSites(req, res) {
       return send(200, 'application/xml', sitemapXml(host, [MO + '/modernization/elevator-modernization/elevator-upgrades.html', MO + '/contact.html']));
     }
     const short = url.indexOf(MO + '/') === 0 ? '/en-mo/' + url.slice(MO.length + 1) : url;
+    // Sign-in, as the real test site does it: a redirect to Microsoft login
+    // on another host, which a script's request cannot follow. MADE UP paths.
+    const toLogin = () => send(302, 'text/html', '', { location: 'http://login.example:' + PORTS.fake + '/authorize' });
+    if (short === '/en-mo/needs-signin.html') return toLogin();
+    // A page the browser opens but whose script requests are sent to sign-in:
+    // a sign-in that is not reaching the script.
+    if (short === '/en-mo/session-test.html') {
+      // A page load asks for text/html; a script's fetch() asks for */*. (The
+      // Sec-Fetch-Mode header would say it outright, but Chromium only sends
+      // it over https, and these stand-ins are plain http.)
+      return /text\/html/.test(req.headers.accept || '') ? html(page('Session | KONE Macao', '<h1>Session</h1>', '', 'en')) : toLogin();
+    }
     const header = '<header class="kone-header"><a href="' + MO.replace('frontlines', 'experience-fragments/frontlines') + '/site/header/master.html">MO - EN</a></header>';
     if (short === '/en-mo/modernization/elevator-modernization/elevator-upgrades.html') {
       return html(fixture('kone-mo-test-dead-card.html')
         .replace('<body>', '<body>' + header)
-        .replace('<h1>Elevator upgrades</h1>', '<h1>Elevator upgrades</h1><p><a href="/en-mo/maintenance-service/elevator-maintenance.html">Elevator maintenance</a> · <a href="/en-mo/contact.html">Contact us</a></p>'));
+        .replace('<h1>Elevator upgrades</h1>', '<h1>Elevator upgrades</h1><p><a href="/en-mo/maintenance-service/elevator-maintenance.html">Elevator maintenance</a> · <a href="/en-mo/contact.html">Contact us</a>' +
+          ' · <a href="/en-mo/needs-signin.html">Customer portal</a></p>'));
     }
     if (short === '/en-mo/contact.html') return html(page('Contact | KONE Macao', '<h1>Contact</h1><p>Call us.</p>', canonical('https://prod-corp-publish.kone.com/en-mo/contact.html'), 'en'));
     return send(404, 'text/html', 'not found');

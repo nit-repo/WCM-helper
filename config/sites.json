@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The KONE site registry: one entry per country site (or language variant of one). domain and langPath identify a page's market — kone.be, kone.ch and kone.ca carry two languages each, told apart by langPath, and a market can live under a path on a shared domain (United States is kone.com + en-us and India kone.com + en-in, beside the corporate site) — a page belongs to the entry whose langPath its path starts with, longest first, and a kone.com page under no registered path belongs to no market; a preview host (preview.kone.es) resolves to the same market as its live one. formAssemblyId is the FormAssembly form every page on that site is expected to carry (read from the page's 'var digitalData' script); a market with no formAssemblyId is not form-checked. siteNames are the confirmed 'KONE <name>' site names a page title may end in, in the market's own spelling — a title ending in one scores green. siteNamesDraft are unconfirmed spellings: a title using one scores amber, never red, until it is moved into siteNames. pageOverrides lets a campaign/landing page carry its own form id; match is a path prefix. aemSite (e.g. \"us/en\") is the market's AEM content root under /content/experience-fragments/frontlines/ — every AEM form on its pages must post there — and koneCountry the value its AEM forms' hidden koneCountry field must carry. corporateTitle false means a '| KONE Corporation' title is not accepted on that market's pages. sitemap is the market's own sitemap URL, read first when its pages are discovered (a market under a path keeps its sitemap there — the root sitemap of a shared domain is another site's). formerDomains are domains a market has moved from (India from kone.in): their pages still resolve to the market, and their links are still checked, but crawls use the current domain. aemContentRoot is the market's page tree in AEM author (US: /content/frontlines/us-temp/en — not the published /content/frontlines/us/en), from which each page's 'Open in AEM' link is built: the page path after langPath, without .html, appended to it. titleSeparator, when set, is the only separator accepted before the site name (US: 'Page name | KONE US').",
+  "note": "The KONE site registry: one entry per country site (or language variant of one). domain and langPath identify a page's market — kone.be, kone.ch and kone.ca carry two languages each, told apart by langPath, and a market can live under a path on a shared domain (United States is kone.com + en-us and India kone.com + en-in, beside the corporate site) — a page belongs to the entry whose langPath its path starts with, longest first, and a kone.com page under no registered path belongs to no market; a preview host (preview.kone.es) resolves to the same market as its live one. formAssemblyId is the FormAssembly form every page on that site is expected to carry (read from the page's 'var digitalData' script); a market with no formAssemblyId is not form-checked. siteNames are the confirmed 'KONE <name>' site names a page title may end in, in the market's own spelling — a title ending in one scores green. siteNamesDraft are unconfirmed spellings: a title using one scores amber, never red, until it is moved into siteNames. pageOverrides lets a campaign/landing page carry its own form id; match is a path prefix. aemSite (e.g. \"us/en\") is the market's AEM content root under /content/experience-fragments/frontlines/ — every AEM form on its pages must post there — and koneCountry the value its AEM forms' hidden koneCountry field must carry. corporateTitle false means a '| KONE Corporation' title is not accepted on that market's pages. sitemap is the market's own sitemap URL, read first when its pages are discovered (a market under a path keeps its sitemap there — the root sitemap of a shared domain is another site's). formerDomains are domains a market has moved from (India from kone.in): their pages still resolve to the market, and their links are still checked, but crawls use the current domain. aemContentRoot is the market's page tree in AEM author (US: /content/frontlines/us-temp/en — not the published /content/frontlines/us/en), from which each page's 'Open in AEM' link is built: the page path after langPath, without .html, appended to it. titleSeparator, when set, is the only separator accepted before the site name (US: 'Page name | KONE US'). A market whose site is in two languages has one entry per language (Egypt (EN) and Egypt (AR)); split from one entry, both keep its form id and site names until each language's own are confirmed.",
   "countries": {
     "Germany": {
       "domain": "kone.de",
@@ -250,7 +250,12 @@
       "siteNamesDraft": []
     },
     "UAE": {
-      "domain": "kone.ae",
+      "domain": "kone.com",
+      "langPath": "en-ae",
+      "sitemap": "https://www.kone.com/en-ae/sitemap.xml",
+      "formerDomains": [
+        "kone.ae"
+      ],
       "formAssemblyId": "752",
       "siteNames": [],
       "siteNamesDraft": [
@@ -266,8 +271,18 @@
         "Bahrain"
       ]
     },
-    "Egypt": {
+    "Egypt (EN)": {
       "domain": "kone.eg",
+      "langPath": "en",
+      "formAssemblyId": "818",
+      "siteNames": [],
+      "siteNamesDraft": [
+        "Egypt"
+      ]
+    },
+    "Egypt (AR)": {
+      "domain": "kone.eg",
+      "langPath": "ar",
       "formAssemblyId": "818",
       "siteNames": [],
       "siteNamesDraft": [
@@ -362,16 +377,37 @@
         "Singapore"
       ]
     },
-    "Indonesia": {
+    "Indonesia (ID)": {
       "domain": "kone.co.id",
+      "langPath": "id",
       "formAssemblyId": "814",
       "siteNames": [],
       "siteNamesDraft": [
         "Indonesia"
       ]
     },
-    "Vietnam": {
+    "Indonesia (EN)": {
+      "domain": "kone.co.id",
+      "langPath": "en",
+      "formAssemblyId": "814",
+      "siteNames": [],
+      "siteNamesDraft": [
+        "Indonesia"
+      ]
+    },
+    "Vietnam (VI)": {
       "domain": "kone.vn",
+      "langPath": "vi",
+      "formAssemblyId": "788",
+      "siteNames": [],
+      "siteNamesDraft": [
+        "Việt Nam",
+        "Vietnam"
+      ]
+    },
+    "Vietnam (EN)": {
+      "domain": "kone.vn",
+      "langPath": "en",
       "formAssemblyId": "788",
       "siteNames": [],
       "siteNamesDraft": [
@@ -387,8 +423,18 @@
         "Malaysia"
       ]
     },
-    "Thailand": {
+    "Thailand (EN)": {
       "domain": "kone.co.th",
+      "langPath": "en",
+      "formAssemblyId": "832",
+      "siteNames": [],
+      "siteNamesDraft": [
+        "Thailand"
+      ]
+    },
+    "Thailand (TH)": {
+      "domain": "kone.co.th",
+      "langPath": "th",
       "formAssemblyId": "832",
       "siteNames": [],
       "siteNamesDraft": [
@@ -423,11 +469,164 @@
       "siteNamesDraft": [
         "New Zealand"
       ]
+    },
+    "China (ZH)": {
+      "domain": "kone.cn",
+      "langPath": "zh",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "China (EN)": {
+      "domain": "kone.cn",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Hong Kong (ZH)": {
+      "domain": "kone.hk",
+      "langPath": "zh",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Hong Kong (EN)": {
+      "domain": "kone.hk",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Macao (ZH)": {
+      "domain": "kone.hk",
+      "langPath": "zh/macao",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Macao (EN)": {
+      "domain": "kone.hk",
+      "langPath": "en/macao",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Kazakhstan": {
+      "domain": "kone.kz",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Taiwan": {
+      "domain": "kone.tw",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Bosnia-Herzegovina": {
+      "domain": "kone.ba",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Bulgaria (EN)": {
+      "domain": "kone.bg",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Bulgaria (BG)": {
+      "domain": "kone.bg",
+      "langPath": "bg",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Croatia (HR)": {
+      "domain": "kone.hr",
+      "langPath": "hr",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Croatia (EN)": {
+      "domain": "kone.hr",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Cyprus (EL)": {
+      "domain": "kone.com.cy",
+      "langPath": "el",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Cyprus (EN)": {
+      "domain": "kone.com.cy",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Greece (EL)": {
+      "domain": "kone.gr",
+      "langPath": "el",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Greece (EN)": {
+      "domain": "kone.gr",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Hungary": {
+      "domain": "kone.hu",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Israel": {
+      "domain": "kone.co.il",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Macedonia": {
+      "domain": "kone.mk",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Montenegro": {
+      "domain": "kone.me",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Romania (RO)": {
+      "domain": "kone.com.ro",
+      "langPath": "ro",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Romania (EN)": {
+      "domain": "kone.com.ro",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Serbia (SR)": {
+      "domain": "kone.rs",
+      "langPath": "sr",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Serbia (EN)": {
+      "domain": "kone.rs",
+      "langPath": "en",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Ukraine": {
+      "domain": "kone.ua",
+      "siteNames": [],
+      "siteNamesDraft": []
+    },
+    "Mexico": {
+      "domain": "kone.mx",
+      "siteNames": [],
+      "siteNamesDraft": []
     }
   },
   "regions": {
     "draft": false,
-    "note": "Areas and frontlines group the markets for the crawl picker, using KONE's own codes (confirmed by the team, 2026-10-27). Every market belongs to exactly one frontline, every frontline to exactly one area. The codes can also be typed into a crawl URL list (a line reading ITIB crawls Italy, Spain and Portugal).",
+    "note": "Areas and frontlines group the markets for the crawl picker, using KONE's own codes (confirmed by the team, 2026-10-27). Every market belongs to exactly one frontline, every frontline to exactly one area. The codes can also be typed into a crawl URL list (a line reading ITIB crawls Italy, Spain and Portugal). TBC holds markets added from the country selector on 2026-12-11 whose area and frontline are not yet known; move each into its real frontline when the team confirms it.",
     "areas": {
       "EU": [
         "ITIB",
@@ -444,6 +643,9 @@
       ],
       "AME": [
         "USCA"
+      ],
+      "TBC": [
+        "TBC"
       ]
     },
     "frontlines": {
@@ -489,7 +691,8 @@
       "KMTA": [
         "UAE",
         "Bahrain",
-        "Egypt",
+        "Egypt (EN)",
+        "Egypt (AR)",
         "Kuwait",
         "Oman",
         "Qatar",
@@ -503,10 +706,13 @@
       ],
       "KSEA": [
         "Singapore",
-        "Indonesia",
-        "Vietnam",
+        "Indonesia (ID)",
+        "Indonesia (EN)",
+        "Vietnam (VI)",
+        "Vietnam (EN)",
         "Malaysia",
-        "Thailand",
+        "Thailand (EN)",
+        "Thailand (TH)",
         "Philippines"
       ],
       "KEI": [
@@ -516,6 +722,35 @@
         "United States",
         "Canada (EN)",
         "Canada (FR)"
+      ],
+      "TBC": [
+        "China (ZH)",
+        "China (EN)",
+        "Hong Kong (ZH)",
+        "Hong Kong (EN)",
+        "Macao (ZH)",
+        "Macao (EN)",
+        "Kazakhstan",
+        "Taiwan",
+        "Bosnia-Herzegovina",
+        "Bulgaria (EN)",
+        "Bulgaria (BG)",
+        "Croatia (HR)",
+        "Croatia (EN)",
+        "Cyprus (EL)",
+        "Cyprus (EN)",
+        "Greece (EL)",
+        "Greece (EN)",
+        "Hungary",
+        "Israel",
+        "Macedonia",
+        "Montenegro",
+        "Romania (RO)",
+        "Romania (EN)",
+        "Serbia (SR)",
+        "Serbia (EN)",
+        "Ukraine",
+        "Mexico"
       ]
     }
   },
