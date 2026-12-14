@@ -27,14 +27,17 @@ function test(name, fn) {
 function cat(result, id) { return result.categories.filter(function (c) { return c.id === id; })[0]; }
 function notes(list) { return list.map(function (d) { return (d.field || '') + ' ' + d.note + ' ' + (d.found || ''); }).join('\n'); }
 
-// A sound production page: one H1, a self-referencing hreflang set, matching
-// robots and digitalData, the right form for Spain, descriptive links.
+// A sound production page: one H1, a meta description, a self-referencing
+// hreflang set, matching robots and digitalData, the right form for Spain,
+// descriptive links.
 function page(opts) {
   opts = opts || {};
   var canonical = opts.canonical === undefined ? 'https://www.kone.es/contacto/' : opts.canonical;
   var head = [
     '<title>' + (opts.title === undefined ? 'Contacto | KONE España' : opts.title) + '</title>',
     canonical ? '<link rel="canonical" href="' + canonical + '">' : '',
+    opts.description === null ? '' : '<meta name="description" content="' +
+      (opts.description === undefined ? 'Póngase en contacto con KONE España: ventas, mantenimiento y servicio de ascensores.' : opts.description) + '">',
     opts.robots ? '<meta name="robots" content="' + opts.robots + '">' : '',
     opts.keywords !== undefined ? '<meta name="keywords" content="' + opts.keywords + '">' : '',
     opts.tcm ? '<meta name="pagetcmid" content="' + opts.tcm + '">' : '',
@@ -890,6 +893,43 @@ test('93. the real KONE US contact page: market United States, AEM forms, Form m
   assert.deepStrictEqual([crawl.formId, crawl.formMarket, crawl.aemForms], ['aem', 'check', 4]);
   assert.deepStrictEqual(crawl.forms.map(function (f) { return [f.provider, f.aemSite, f.koneCountry]; }),
     [['AEM', 'us/en', 'USA'], ['AEM', 'us/en', 'USA'], ['AEM', 'us/en', null], ['AEM', 'us/en', null]]);
+});
+
+test('94b. a missing or empty meta description is a fix; an og:description alone does not count (the SEO agency\'s Macao findings)', function () {
+  function desc(r) { return cat(r, 'metadata').deviations.filter(function (d) { return d.field === 'Meta description'; }); }
+  assert.strictEqual(desc(qa.run(page())).length, 0, 'a page with a description reports nothing');
+  var none = desc(qa.run(page({ description: null })));
+  assert.strictEqual(none.length, 1);
+  assert.strictEqual(none[0].severity, 'break');
+  assert.ok(/no meta description/.test(none[0].note), none[0].note);
+  assert.ok(/empty/.test(desc(qa.run(page({ description: '  ' })))[0].note));
+  var ogOnly = desc(qa.run(page({ description: null, head: '<meta property="og:description" content="Contacte con KONE.">' })));
+  assert.strictEqual(ogOnly.length, 1, 'og:description is for sharing; the meta description is what search shows');
+  // The real India FAQ page carries none, and is now told so.
+  assert.strictEqual(desc(qa.run(load('fixtures/kone-in-elevator-types-faq.html'))).length, 1);
+});
+
+test('94a. Macao (kone.com/en-mo) and the Philippines (kone.com/en-ph): titles end " | KONE Macao" / " | KONE Philippines" — the SEO agency\'s findings, 2026-12-14', function () {
+  // The page titles and addresses are the ones the agency reported on the live Macao site.
+  function score(url, title) {
+    var html = '<!DOCTYPE html><html lang="en"><head><title>' + title + '</title><link rel="canonical" href="' + url + '"></head>' +
+      '<body><main><h1>x</h1></main></body></html>';
+    var r = qa.run(html);
+    var row = cat(r, 'metadata').rows.filter(function (x) { return x.field === 'Title format' && x.source === 'page title'; })[0];
+    return { market: r.facts.market, state: row.state, label: row.stateLabel };
+  }
+  var corp = score('https://www.kone.com/en-mo/company.html', 'About us | KONE Corporation');
+  assert.deepStrictEqual([corp.market, corp.state], ['Macao (EN)', 'red']);
+  assert.ok(/"KONE Corporation" is not accepted on Macao \(EN\) pages — end the title with " \| KONE Macao"/.test(corp.label), corp.label);
+  var macau = score('https://www.kone.com/en-mo/elevators-escalators/elevators.html', 'KONE Elevators - Types and Solutions | KONE Macau');
+  assert.strictEqual(macau.state, 'red');
+  assert.ok(/"KONE Macau" is misspelled for Macao \(EN\) — end the title with " \| KONE Macao"/.test(macau.label), macau.label);
+  assert.strictEqual(score('https://www.kone.com/en-mo/contact.html', 'Contact | KONE Macao').state, 'green');
+  assert.strictEqual(score('https://www.kone.com/en-mo/contact.html', 'Contact - KONE Macao').state, 'amber', 'Macao titles use " | "');
+  var ph = score('https://www.kone.com/en-ph/about.html', 'About us | KONE Corporation');
+  assert.deepStrictEqual([ph.market, ph.state], ['Philippines', 'red']);
+  assert.strictEqual(score('https://www.kone.com/en-ph/contact.html', 'Contact | KONE Philippines').state, 'green');
+  assert.strictEqual(score('https://www.kone.ph/contact/', 'Contact | KONE Philippines').market, 'Philippines', 'kone.ph pages are still the Philippines');
 });
 
 test('94. "| KONE Corporation" is not accepted on KONE US pages; it still is on kone.ae', function () {

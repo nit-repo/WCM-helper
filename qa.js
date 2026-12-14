@@ -228,6 +228,10 @@
       }
       return { state: 'green', reason: 'KONE Corporation' };
     }
+    // A known misspelling of the market's own name: "KONE Macau" on a Macao page.
+    if (own && has(own.siteNamesWrong)) {
+      return { state: 'red', reason: '"KONE ' + m[1] + '" is misspelled for ' + own.name + ' — end the title with ' + ending(own) };
+    }
     // A market that names its separator accepts only that one before its own name.
     if (own && own.titleSeparator && sep !== own.titleSeparator && has(own.siteNames)) {
       return { state: 'amber', reason: '"' + sep + ' KONE ' + m[1] + '" — ' + own.name + ' titles use ' + ending(own) };
@@ -372,6 +376,18 @@
       category: 'metadata', severity: 'check', field: 'Canonical', known: true, found: facts.canonical,
       note: 'the canonical URL still carries .aspx'
     }];
+  }
+
+  // No meta description: search engines then write the page's snippet
+  // themselves, from whatever text they pick. Read from the page's own
+  // <meta name="description"> — an og:description alone does not count.
+  function descriptionFindings(headHtml) {
+    var tag = metaTag(headHtml, 'description');
+    var content = tag ? String(attr(tag, 'content') || '').trim() : '';
+    if (content) return [];
+    return [{ category: 'metadata', severity: 'break', field: 'Meta description',
+      note: tag ? 'the meta description is empty — add one of about 70–160 characters that says what the page offers'
+        : 'the page has no meta description — search engines will write their own snippet; add one of about 70–160 characters' }];
   }
 
   function keywordFindings(page) {
@@ -1236,6 +1252,7 @@
         .concat(hreflangFindings(html, facts, pathOf))
         .concat(aspxFindings(facts))
         .concat(keywordFindings(page))
+        .concat((byId.metadata.deviations || []).some(function (d) { return d.field === 'Meta description'; }) ? [] : descriptionFindings(headHtml))
         .concat(h1Findings(html, normalise))
         .concat(linkTextFindings(comparer.mainRegion(html).html, qaCfg, normalise))
         .concat(liveFindings(options.live, facts, pathOf, speed))

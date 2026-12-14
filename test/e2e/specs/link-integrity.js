@@ -51,7 +51,8 @@ module.exports = async function (t) {
     dead.severity === 'fix' && dead.cardHeading === 'Full transparency' && dead.linkText === 'Learn more' &&
     dead.teaserId === 'kone-teaser-7ffd379404' && dead.target === 'maintenance-service/digital-communication-tools' && dead.area === 'body',
     JSON.stringify(dead));
-  t.check('the JSON export counts what is to fix', json.summary && json.summary.fix === 2, JSON.stringify(json.summary));
+  // Two link-integrity fixes, and the made-up page shell's missing meta description.
+  t.check('the JSON export counts what is to fix', json.summary && json.summary.fix === 3, JSON.stringify(json.summary));
 
   // A clean page exports "No deviations".
   await page.fill('#author-html', '');
