@@ -5,6 +5,14 @@ What changed in WCM Helper, newest first. Each entry is one merged pull request;
 
 
 
+
+## 2026-12-14c — A missing meta description is a fix
+
+From the SEO agency's findings on the new Macao site: 15 pages had no meta description and 8 had no H1.
+
+- **Missing meta description:** a page with no `<meta name="description">`, or an empty one, is now a **fix** under Metadata, so crawls count and filter it. Before, it showed only as "absent" in the Metadata rows and in the Summary. An `og:description` alone doesn't count.
+- **Missing H1:** already a fix ("the page has no visible H1"), unchanged.
+
 ## 2026-12-14b — Title suffix for KONE Macao and KONE Philippines
 
 This follows the SEO agency's findings on the new Macao site.
