@@ -2262,7 +2262,8 @@
       'Hong Kong (ZH)': { domain: 'kone.hk', langPath: 'zh', siteNames: [], siteNamesDraft: [] },
       'Hong Kong (EN)': { domain: 'kone.hk', langPath: 'en', siteNames: [], siteNamesDraft: [] },
       'Macao (ZH)': { domain: 'kone.hk', langPath: 'zh/macao', siteNames: [], siteNamesDraft: [] },
-      'Macao (EN)': { domain: 'kone.hk', langPath: 'en/macao', siteNames: [], siteNamesDraft: [] },
+      // Macao's new English site went live on kone.com/en-mo (2026-12-14).
+      'Macao (EN)': { domain: 'kone.com', langPath: 'en-mo', sitemap: 'https://www.kone.com/en-mo/sitemap.xml', siteNames: [], siteNamesDraft: [] },
       'Kazakhstan': { domain: 'kone.kz', siteNames: [], siteNamesDraft: [] },
       'Taiwan': { domain: 'kone.tw', siteNames: [], siteNamesDraft: [] },
       'Bosnia-Herzegovina': { domain: 'kone.ba', siteNames: [], siteNamesDraft: [] },

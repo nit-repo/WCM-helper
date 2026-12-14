@@ -2064,7 +2064,9 @@ test('151a. the country selector\'s markets (2026-12-11): UAE on kone.com/en-ae,
   ['Egypt (EN)', 'Egypt (AR)'].forEach(function (m) { assert.strictEqual(sites[m].formAssemblyId, '818', m); });
   // Hong Kong and Macao share kone.hk: the longer path wins.
   assert.strictEqual(marketAt('https://www.kone.hk/zh/macao/contact/'), 'Macao (ZH)');
-  assert.strictEqual(marketAt('https://www.kone.hk/en/macao/'), 'Macao (EN)');
+  // Macao's English site moved to kone.com/en-mo (2026-12-14); the Chinese one is still on kone.hk.
+  assert.strictEqual(marketAt('https://www.kone.com/en-mo/contact.html'), 'Macao (EN)');
+  assert.strictEqual(marketAt('https://www.kone.com/en-us/contact.html'), 'United States', 'en-mo is a whole segment, beside en-us');
   assert.strictEqual(marketAt('https://www.kone.hk/en/contact/'), 'Hong Kong (EN)');
   // New markets resolve, and carry no form id or site name until the team gives them.
   assert.strictEqual(marketAt('https://www.kone.hu/'), 'Hungary');

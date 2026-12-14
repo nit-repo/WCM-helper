@@ -501,8 +501,9 @@
       "siteNamesDraft": []
     },
     "Macao (EN)": {
-      "domain": "kone.hk",
-      "langPath": "en/macao",
+      "domain": "kone.com",
+      "langPath": "en-mo",
+      "sitemap": "https://www.kone.com/en-mo/sitemap.xml",
       "siteNames": [],
       "siteNamesDraft": []
     },

@@ -96,7 +96,7 @@ The areas and frontlines in `config/sites.json` under `regions` are KONE's own c
 - **UAE** is on `kone.com/en-ae`; `kone.ae` pages still count as UAE's.
 - **Split by language:** Egypt (EN/AR), Indonesia (ID/EN), Vietnam (VI/EN) and Thailand (EN/TH) have one entry per language. Each still carries the single entry's form ID and site names until each language's own are confirmed.
 - **Added from the country selector** with no form ID or site name until the team gives them, so their pages are not form-checked and their titles score at most amber:
-  - **Asia:** China, Hong Kong and Macao (each ZH/EN; Macao sits under `kone.hk/<lang>/macao/` and wins over Hong Kong by the longer path), Kazakhstan, Taiwan;
+  - **Asia:** China and Hong Kong (each ZH/EN), Macao (English on `kone.com/en-mo`, live since 2026-12-14; Chinese still under `kone.hk/zh/macao/`, where it wins over Hong Kong by the longer path), Kazakhstan, Taiwan;
   - **Europe:** Bosnia-Herzegovina, Bulgaria (EN/BG), Croatia (HR/EN), Cyprus (EL/EN), Greece (EL/EN), Hungary, Israel, Macedonia, Montenegro, Romania (RO/EN), Serbia (SR/EN), Ukraine;
   - **Americas:** Mexico. Countries keep their plain names. A crawl URL list accepts the codes too: a line reading just `ITIB` (any case) crawls those sites as the picker would — sitemap, pages per site — beside the URLs listed; a bare word that is neither a URL nor a code is skipped and named, never fetched.
 

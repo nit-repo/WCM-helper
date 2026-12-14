@@ -18,6 +18,10 @@ var VERSION = '1';
 var MAX_BODY = 64 * 1024;
 var LINK_BATCH = 40;
 var LINK_CONCURRENCY = 10;
+// A batch of link checks answers within this, under Vercel's 60 s: links not
+// reached by then come back as not checked, rather than the whole batch
+// being cut off with no reply the browser can read.
+var LINK_BATCH_MS = 45000;
 
 // ALLOWED_ORIGINS is a comma list. "*" inside an entry stands for one run of
 // host-name characters, so a Vercel preview pattern such as
@@ -48,6 +52,7 @@ function createApp(options) {
   var env = options.env || {};
   var now = options.now || Date.now;
   var failDelayMs = options.failDelayMs == null ? 1000 : options.failDelayMs;
+  var linkBatchMs = options.linkBatchMs || LINK_BATCH_MS;
   var bases = guard.koneBases(options.sites);
   var fetcher = options.fetcher || fetcherLib.createFetcher({ bases: bases });
   var sitemaps = sitemapLib.createSitemaps(fetcher, options.sitemapOptions);
@@ -120,8 +125,18 @@ function createApp(options) {
       var urls = Array.isArray(body.urls) ? body.urls.map(String) : null;
       if (!urls) return problem(400, 'give urls: [...]');
       if (urls.length > LINK_BATCH) return problem(400, 'at most ' + LINK_BATCH + ' links per request');
-      return mapLimit(urls, LINK_CONCURRENCY, function (u) { return fetcher.checkLink(u); })
-        .then(function (results) { return reply(200, { results: results }); });
+      var deadline = Date.now() + linkBatchMs;
+      var outOfTime = function (u) {
+        return { url: u, finalUrl: null, status: null, verdict: 'unverified', redirects: 0, loop: false, tlsError: null,
+          reason: 'not checked — this batch of links ran out of time; open it by hand' };
+      };
+      return mapLimit(urls, LINK_CONCURRENCY, function (u) {
+        var left = deadline - Date.now();
+        if (left <= 0) return Promise.resolve(outOfTime(u));
+        var timer;
+        var late = new Promise(function (resolve) { timer = setTimeout(function () { resolve(outOfTime(u)); }, left); });
+        return Promise.race([fetcher.checkLink(u), late]).then(function (r) { clearTimeout(timer); return r; });
+      }).then(function (results) { return reply(200, { results: results }); });
     }
   };
 
