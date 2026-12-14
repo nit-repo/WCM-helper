@@ -2072,7 +2072,8 @@ test('151a. the country selector\'s markets (2026-12-11): UAE on kone.com/en-ae,
   assert.strictEqual(marketAt('https://www.kone.hu/'), 'Hungary');
   assert.strictEqual(marketAt('https://www.kone.mx/contacto/'), 'Mexico');
   assert.strictEqual(marketAt('https://www.kone.com.ro/en/'), 'Romania (EN)');
-  ['Hungary', 'Mexico', 'China (ZH)', 'Macao (EN)', 'Ukraine'].forEach(function (m) {
+  // (Macao (EN) has had its site name, "Macao", since 2026-12-14: see qa.test.js 94a.)
+  ['Hungary', 'Mexico', 'China (ZH)', 'Macao (ZH)', 'Ukraine'].forEach(function (m) {
     assert.ok(!sites[m].formAssemblyId && !sites[m].siteNames.length && !sites[m].siteNamesDraft.length, m);
   });
   var f = registry.formIdFinding(null, registry.readPage(pageWith('https://www.kone.hu/kapcsolat/', DIGITALDATA_SCRIPT)));

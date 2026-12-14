@@ -892,6 +892,29 @@ test('93. the real KONE US contact page: market United States, AEM forms, Form m
     [['AEM', 'us/en', 'USA'], ['AEM', 'us/en', 'USA'], ['AEM', 'us/en', null], ['AEM', 'us/en', null]]);
 });
 
+test('94a. Macao (kone.com/en-mo) and the Philippines (kone.com/en-ph): titles end " | KONE Macao" / " | KONE Philippines" — the SEO agency\'s findings, 2026-12-14', function () {
+  // The page titles and addresses are the ones the agency reported on the live Macao site.
+  function score(url, title) {
+    var html = '<!DOCTYPE html><html lang="en"><head><title>' + title + '</title><link rel="canonical" href="' + url + '"></head>' +
+      '<body><main><h1>x</h1></main></body></html>';
+    var r = qa.run(html);
+    var row = cat(r, 'metadata').rows.filter(function (x) { return x.field === 'Title format' && x.source === 'page title'; })[0];
+    return { market: r.facts.market, state: row.state, label: row.stateLabel };
+  }
+  var corp = score('https://www.kone.com/en-mo/company.html', 'About us | KONE Corporation');
+  assert.deepStrictEqual([corp.market, corp.state], ['Macao (EN)', 'red']);
+  assert.ok(/"KONE Corporation" is not accepted on Macao \(EN\) pages — end the title with " \| KONE Macao"/.test(corp.label), corp.label);
+  var macau = score('https://www.kone.com/en-mo/elevators-escalators/elevators.html', 'KONE Elevators - Types and Solutions | KONE Macau');
+  assert.strictEqual(macau.state, 'red');
+  assert.ok(/"KONE Macau" is misspelled for Macao \(EN\) — end the title with " \| KONE Macao"/.test(macau.label), macau.label);
+  assert.strictEqual(score('https://www.kone.com/en-mo/contact.html', 'Contact | KONE Macao').state, 'green');
+  assert.strictEqual(score('https://www.kone.com/en-mo/contact.html', 'Contact - KONE Macao').state, 'amber', 'Macao titles use " | "');
+  var ph = score('https://www.kone.com/en-ph/about.html', 'About us | KONE Corporation');
+  assert.deepStrictEqual([ph.market, ph.state], ['Philippines', 'red']);
+  assert.strictEqual(score('https://www.kone.com/en-ph/contact.html', 'Contact | KONE Philippines').state, 'green');
+  assert.strictEqual(score('https://www.kone.ph/contact/', 'Contact | KONE Philippines').market, 'Philippines', 'kone.ph pages are still the Philippines');
+});
+
 test('94. "| KONE Corporation" is not accepted on KONE US pages; it still is on kone.ae', function () {
   var r = qa.run(US_CONTACT);
   var t = devs(r, 'metadata', 'Title format')[0];

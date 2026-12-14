@@ -228,6 +228,10 @@
       }
       return { state: 'green', reason: 'KONE Corporation' };
     }
+    // A known misspelling of the market's own name: "KONE Macau" on a Macao page.
+    if (own && has(own.siteNamesWrong)) {
+      return { state: 'red', reason: '"KONE ' + m[1] + '" is misspelled for ' + own.name + ' — end the title with ' + ending(own) };
+    }
     // A market that names its separator accepts only that one before its own name.
     if (own && own.titleSeparator && sep !== own.titleSeparator && has(own.siteNames)) {
       return { state: 'amber', reason: '"' + sep + ' KONE ' + m[1] + '" — ' + own.name + ' titles use ' + ending(own) };

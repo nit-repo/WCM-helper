@@ -106,8 +106,10 @@ A market can live under a path on a shared domain: **KONE US is `kone.com` + `en
 
 | Title ends in | Score |
 |---|---|
-| `- KONE Corporation` | pass — except on a market marked `corporateTitle: false` (KONE US, KONE India): fix |
+| `- KONE Corporation` | pass — except on a market marked `corporateTitle: false` (KONE US, KONE India, KONE Macao, KONE Philippines): fix |
 | KONE US: `Page name \| KONE US` | pass — US names its separator (`titleSeparator: "\|"`), so `- KONE US` is a check, and `KONE USA` is not a confirmed name |
+| KONE Macao (`kone.com/en-mo`) and KONE Philippines (`kone.com/en-ph`): `Page name \| KONE Macao`, `Page name \| KONE Philippines` | pass — like US, they name their separator, so `- KONE Macao` is a check (SEO agency, 2026-12-14) |
+| a known misspelling of the market's own name (`\| KONE Macau`, listed under `siteNamesWrong`) | fix — the reason names the right ending |
 | `- KONE <name>` — a confirmed name for the page's own market | pass |
 | `- KONE <name>` — another market's confirmed name ("KONE India" on kone.es) | fix |
 | `- KONE`, no country | check |

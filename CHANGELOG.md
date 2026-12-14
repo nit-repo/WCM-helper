@@ -4,6 +4,18 @@ What changed in WCM Helper, newest first. Each entry is one merged pull request;
 
 
 
+
+## 2026-12-14b — Title suffix for KONE Macao and KONE Philippines
+
+This follows the SEO agency's findings on the new Macao site.
+
+- **Macao (EN), on `kone.com/en-mo`:** titles end " | KONE Macao".
+  - "| KONE Corporation" is now a fix, where it passed before.
+  - "| KONE Macau" is a fix that names the right ending.
+  - "- KONE Macao" is a check.
+- **The Philippines now lives on `kone.com/en-ph`,** where its titles end " | KONE Philippines". "| KONE Corporation" is a fix there too. Pages on `kone.ph` still count as the Philippines.
+- **New registry field `siteNamesWrong`:** lists spellings of a market's own name that are wrong on its pages.
+
 ## 2026-12-14a — The backend always answers in time; Macao on kone.com/en-mo
 
 - **Each page fetch gets one 40-second budget across all its redirects.** Before, each hop had its own 15-second limit with up to 10 hops, so a slow site that redirected a few times could run past Vercel's 60-second limit. Vercel then stopped the backend, and its reply carried no CORS header, so the crawl could only show "the backend did not answer". Now the row says what happened, for example "no final answer within 40 s after 3 redirects".

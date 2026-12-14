@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The KONE site registry: one entry per country site (or language variant of one). domain and langPath identify a page's market — kone.be, kone.ch and kone.ca carry two languages each, told apart by langPath, and a market can live under a path on a shared domain (United States is kone.com + en-us and India kone.com + en-in, beside the corporate site) — a page belongs to the entry whose langPath its path starts with, longest first, and a kone.com page under no registered path belongs to no market; a preview host (preview.kone.es) resolves to the same market as its live one. formAssemblyId is the FormAssembly form every page on that site is expected to carry (read from the page's 'var digitalData' script); a market with no formAssemblyId is not form-checked. siteNames are the confirmed 'KONE <name>' site names a page title may end in, in the market's own spelling — a title ending in one scores green. siteNamesDraft are unconfirmed spellings: a title using one scores amber, never red, until it is moved into siteNames. pageOverrides lets a campaign/landing page carry its own form id; match is a path prefix. aemSite (e.g. \"us/en\") is the market's AEM content root under /content/experience-fragments/frontlines/ — every AEM form on its pages must post there — and koneCountry the value its AEM forms' hidden koneCountry field must carry. corporateTitle false means a '| KONE Corporation' title is not accepted on that market's pages. sitemap is the market's own sitemap URL, read first when its pages are discovered (a market under a path keeps its sitemap there — the root sitemap of a shared domain is another site's). formerDomains are domains a market has moved from (India from kone.in): their pages still resolve to the market, and their links are still checked, but crawls use the current domain. aemContentRoot is the market's page tree in AEM author (US: /content/frontlines/us-temp/en — not the published /content/frontlines/us/en), from which each page's 'Open in AEM' link is built: the page path after langPath, without .html, appended to it. titleSeparator, when set, is the only separator accepted before the site name (US: 'Page name | KONE US'). A market whose site is in two languages has one entry per language (Egypt (EN) and Egypt (AR)); split from one entry, both keep its form id and site names until each language's own are confirmed.",
+  "note": "The KONE site registry: one entry per country site (or language variant of one). domain and langPath identify a page's market — kone.be, kone.ch and kone.ca carry two languages each, told apart by langPath, and a market can live under a path on a shared domain (United States is kone.com + en-us and India kone.com + en-in, beside the corporate site) — a page belongs to the entry whose langPath its path starts with, longest first, and a kone.com page under no registered path belongs to no market; a preview host (preview.kone.es) resolves to the same market as its live one. formAssemblyId is the FormAssembly form every page on that site is expected to carry (read from the page's 'var digitalData' script); a market with no formAssemblyId is not form-checked. siteNames are the confirmed 'KONE <name>' site names a page title may end in, in the market's own spelling — a title ending in one scores green. siteNamesDraft are unconfirmed spellings: a title using one scores amber, never red, until it is moved into siteNames. pageOverrides lets a campaign/landing page carry its own form id; match is a path prefix. aemSite (e.g. \"us/en\") is the market's AEM content root under /content/experience-fragments/frontlines/ — every AEM form on its pages must post there — and koneCountry the value its AEM forms' hidden koneCountry field must carry. corporateTitle false means a '| KONE Corporation' title is not accepted on that market's pages. sitemap is the market's own sitemap URL, read first when its pages are discovered (a market under a path keeps its sitemap there — the root sitemap of a shared domain is another site's). formerDomains are domains a market has moved from (India from kone.in): their pages still resolve to the market, and their links are still checked, but crawls use the current domain. aemContentRoot is the market's page tree in AEM author (US: /content/frontlines/us-temp/en — not the published /content/frontlines/us/en), from which each page's 'Open in AEM' link is built: the page path after langPath, without .html, appended to it. titleSeparator, when set, is the only separator accepted before the site name (US: 'Page name | KONE US'). A market whose site is in two languages has one entry per language (Egypt (EN) and Egypt (AR)); split from one entry, both keep its form id and site names until each language's own are confirmed. siteNamesWrong are spellings of a market's own name that are wrong on its pages (Macao, not Macau): a title ending in one is a fix that names the right ending.",
   "countries": {
     "Germany": {
       "domain": "kone.de",
@@ -442,12 +442,19 @@
       ]
     },
     "Philippines": {
-      "domain": "kone.ph",
+      "domain": "kone.com",
+      "langPath": "en-ph",
+      "sitemap": "https://www.kone.com/en-ph/sitemap.xml",
+      "formerDomains": [
+        "kone.ph"
+      ],
       "formAssemblyId": "785",
-      "siteNames": [],
-      "siteNamesDraft": [
+      "corporateTitle": false,
+      "titleSeparator": "|",
+      "siteNames": [
         "Philippines"
-      ]
+      ],
+      "siteNamesDraft": []
     },
     "Slovenia": {
       "domain": "kone.si",
@@ -504,8 +511,15 @@
       "domain": "kone.com",
       "langPath": "en-mo",
       "sitemap": "https://www.kone.com/en-mo/sitemap.xml",
-      "siteNames": [],
-      "siteNamesDraft": []
+      "corporateTitle": false,
+      "titleSeparator": "|",
+      "siteNames": [
+        "Macao"
+      ],
+      "siteNamesDraft": [],
+      "siteNamesWrong": [
+        "Macau"
+      ]
     },
     "Kazakhstan": {
       "domain": "kone.kz",

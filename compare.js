@@ -2252,7 +2252,9 @@
       'Malaysia': { domain: 'kone.my', formAssemblyId: '830', siteNames: [], siteNamesDraft: ['Malaysia'] },
       'Thailand (EN)': { domain: 'kone.co.th', langPath: 'en', formAssemblyId: '832', siteNames: [], siteNamesDraft: ['Thailand'] },
       'Thailand (TH)': { domain: 'kone.co.th', langPath: 'th', formAssemblyId: '832', siteNames: [], siteNamesDraft: ['Thailand'] },
-      'Philippines': { domain: 'kone.ph', formAssemblyId: '785', siteNames: [], siteNamesDraft: ['Philippines'] },
+      // On kone.com since 2026-12: titles end " | KONE Philippines" (SEO agency, 2026-12-14).
+      'Philippines': { domain: 'kone.com', langPath: 'en-ph', sitemap: 'https://www.kone.com/en-ph/sitemap.xml', formerDomains: ['kone.ph'],
+        formAssemblyId: '785', corporateTitle: false, titleSeparator: '|', siteNames: ['Philippines'], siteNamesDraft: [] },
       'Slovenia': { domain: 'kone.si', siteNames: ['Slovenija'], siteNamesDraft: [] },
       'Australia': { domain: 'kone.com.au', siteNames: [], siteNamesDraft: ['Australia'] },
       'New Zealand': { domain: 'kone.co.nz', siteNames: [], siteNamesDraft: ['New Zealand'] },
@@ -2263,7 +2265,8 @@
       'Hong Kong (EN)': { domain: 'kone.hk', langPath: 'en', siteNames: [], siteNamesDraft: [] },
       'Macao (ZH)': { domain: 'kone.hk', langPath: 'zh/macao', siteNames: [], siteNamesDraft: [] },
       // Macao's new English site went live on kone.com/en-mo (2026-12-14).
-      'Macao (EN)': { domain: 'kone.com', langPath: 'en-mo', sitemap: 'https://www.kone.com/en-mo/sitemap.xml', siteNames: [], siteNamesDraft: [] },
+      'Macao (EN)': { domain: 'kone.com', langPath: 'en-mo', sitemap: 'https://www.kone.com/en-mo/sitemap.xml',
+        corporateTitle: false, titleSeparator: '|', siteNames: ['Macao'], siteNamesDraft: [], siteNamesWrong: ['Macau'] },
       'Kazakhstan': { domain: 'kone.kz', siteNames: [], siteNamesDraft: [] },
       'Taiwan': { domain: 'kone.tw', siteNames: [], siteNamesDraft: [] },
       'Bosnia-Herzegovina': { domain: 'kone.ba', siteNames: [], siteNamesDraft: [] },
@@ -2301,6 +2304,7 @@
         formAssemblyId: c.formAssemblyId != null ? String(c.formAssemblyId) : null,
         siteNames: c.siteNames || [],
         siteNamesDraft: c.siteNamesDraft || [],
+        siteNamesWrong: c.siteNamesWrong || [],
         aemSite: c.aemSite ? String(c.aemSite).toLowerCase() : null,
         koneCountry: c.koneCountry || null,
         corporateTitle: c.corporateTitle !== false,
