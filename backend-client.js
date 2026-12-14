@@ -48,10 +48,13 @@
       var headers = { 'Content-Type': 'application/json' };
       var t = getToken();
       if (t && !options.anonymous) headers.Authorization = 'Bearer ' + t.token;
+      var sent = Date.now();
       return fetch(base + '/api/' + path, {
         method: method, headers: headers, body: body ? JSON.stringify(body) : undefined,
         credentials: 'omit', cache: 'no-store'
       }).then(function (res) {
+        // Vercel's own error pages (its 60 s limit, its 4.5 MB reply limit)
+        // carry no CORS header, so they never get here: see below.
         return res.json().catch(function () { return {}; }).then(function (json) {
           if (res.status === 401 && !options.anonymous) {
             clearToken();
@@ -65,8 +68,15 @@
           return json;
         });
       }, function () {
-        var err = new Error('the backend at ' + base + ' did not answer — check that it is deployed, that its ' +
-          'ALLOWED_ORIGINS includes ' + location.origin + ', and that Vercel Deployment Protection is off for it');
+        // A request that failed only after most of a minute was cut off by
+        // Vercel's 60 s limit — the backend is there, the work took too long.
+        // One that failed at once never reached a working backend.
+        var waited = Date.now() - sent;
+        var err = new Error(waited > 45000
+          ? 'the backend was stopped after ' + Math.round(waited / 1000) + ' s by Vercel\'s 60-second limit — the site was too slow ' +
+            'to answer or redirected too often; open it by hand, or try again later'
+          : 'the backend at ' + base + ' did not answer — check that it is deployed, that its ' +
+            'ALLOWED_ORIGINS includes ' + location.origin + ', and that Vercel Deployment Protection is off for it');
         err.offline = true;
         throw err;
       });

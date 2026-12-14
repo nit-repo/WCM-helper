@@ -25,13 +25,20 @@ var guard = require('./guard');
 
 var USER_AGENT = 'WCM-Helper-QA/1.0 (KONE web content QA; status and page checks)';
 
+// Vercel stops the function at 60 s (backend/vercel.json), and its reply
+// then carries no CORS header: the browser can only say "the backend did not
+// answer". So one fetch — every redirect hop included — gets walkMs in all,
+// and always comes back with a reason the report can show.
 var DEFAULTS = {
   headersMs: 10000,
   totalMs: 15000,
+  walkMs: 40000,
   maxRedirects: 10,
   maxHtmlBytes: 4 * 1024 * 1024,   // Vercel's response limit is 4.5 MB
   maxXmlBytes: 15 * 1024 * 1024
 };
+
+function seconds(ms) { return ms < 1000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 1000) + ' s'; }
 
 var ERRORS = {
   ETIMEDOUT: 'timed out',
@@ -104,9 +111,10 @@ function createFetcher(options) {
         if (req) req.destroy();
         finish({ error: { code: code, message: message } });
       }
-      var headersTimer = setTimeout(function () { fail('ETIMEDOUT', 'no answer within ' + Math.round(cfg.headersMs / 1000) + ' s'); }, cfg.headersMs);
+      var headersMs = o.headersMs || cfg.headersMs;
+      var headersTimer = setTimeout(function () { fail('ETIMEDOUT', 'no answer within ' + seconds(headersMs)); }, headersMs);
       timers.push(headersTimer);
-      timers.push(setTimeout(function () { fail('ETIMEDOUT', 'not finished within ' + Math.round(o.totalMs / 1000) + ' s'); }, o.totalMs));
+      timers.push(setTimeout(function () { fail('ETIMEDOUT', 'not finished within ' + seconds(o.totalMs)); }, o.totalMs));
 
       req = lib.request({
         protocol: url.protocol,
@@ -178,10 +186,20 @@ function createFetcher(options) {
     if (!checked.ok) return Promise.resolve(Object.assign(out, { verdict: 'refused', reason: checked.reason }));
     var current = checked.url;
     var visited = {}, cookied = {};
+    var budget = o.walkMs || cfg.walkMs, deadline = started + budget;
 
     function step(n) {
       visited[current.href] = true;
-      return hop(current, o).then(function (r) {
+      // The whole walk shares one budget: each hop gets what is left of it.
+      var left = deadline - now();
+      if (left <= 0) {
+        out.finalUrl = current.href;
+        return Promise.resolve(Object.assign(out, { verdict: 'unverified',
+          reason: 'no final answer within ' + seconds(budget) + ' after ' + n + ' redirect' + (n === 1 ? '' : 's') +
+            ' — the site is slow or redirects too often; open it by hand' }));
+      }
+      var hopOpts = Object.assign({}, o, { totalMs: Math.min(o.totalMs, left), headersMs: Math.min(cfg.headersMs, left) });
+      return hop(current, hopOpts).then(function (r) {
         out.finalUrl = current.href;
         out.ms = now() - started;
         if (r.error) return Object.assign(out, errorResult(r.error));
@@ -287,9 +305,10 @@ function createFetcher(options) {
   }
 
   // Status only. HEAD first; servers that do not answer HEAD properly get a
-  // GET whose body is never read.
+  // GET whose body is never read. Each of the two gets half a page's budget,
+  // so one link never takes longer than one page.
   function checkLink(raw) {
-    var base = { koneOnly: false, wantBody: false, totalMs: Math.min(cfg.totalMs, 8000), maxBytes: 0,
+    var base = { koneOnly: false, wantBody: false, totalMs: Math.min(cfg.totalMs, 8000), walkMs: Math.round(cfg.walkMs / 2), maxBytes: 0,
       accept: '*/*', wantsType: function () { return false; } };
     return walk(raw, Object.assign({ method: 'HEAD' }, base)).then(function (r) {
       if ([400, 403, 405, 501].indexOf(r.status) === -1 && !(r.verdict === 'unverified' && r.status === null && /reset|closed/.test(r.reason || ''))) return r;

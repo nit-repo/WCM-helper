@@ -71,6 +71,13 @@ var server = http.createServer(function (req, res) {
     if (url === '/en-us/sitemap-pages.xml') return send(200, 'application/xml', com(['/en-us/contact.html']));
     if (url === '/en-in/sitemap.xml') return send(200, 'application/xml', com(['/en-in.html', '/en-in/contact.html']));
   }
+  // A slow site that redirects many times: each hop answers after 250 ms.
+  var slowHop = /^\/slowhop\/(\d+)$/.exec(url);
+  if (slowHop) {
+    return setTimeout(function () {
+      send(301, 'text/html', '', { location: +slowHop[1] > 0 ? '/slowhop/' + (+slowHop[1] - 1) : '/page' });
+    }, 250);
+  }
   var hopN = /^\/hop\/(\d+)$/.exec(url);
   if (hopN) return send(301, 'text/html', '', { location: +hopN[1] > 0 ? '/hop/' + (+hopN[1] - 1) : '/page' });
   switch (url) {
@@ -275,6 +282,25 @@ test('14. fetchPage: a server that never answers times out as unverified', funct
   return fetcher.fetchPage(at('/slow')).then(function (r) {
     assert.strictEqual(r.verdict, 'unverified');
     assert.ok(/timed out/.test(r.reason), r.reason);
+  });
+});
+
+test('14a. fetchPage: one budget for the whole walk — slow redirects stop in time, with a reason, before Vercel\'s 60 s would', function () {
+  var budgeted = fetcherLib.createFetcher({ bases: bases, resolve: localResolve, allowPrivate: true, allowPorts: [PORT],
+    limits: { headersMs: 600, totalMs: 1200, walkMs: 700, maxHtmlBytes: 2000 } });
+  var t0 = Date.now();
+  return budgeted.fetchPage(at('/slowhop/8')).then(function (r) {
+    var took = Date.now() - t0;
+    assert.strictEqual(r.verdict, 'unverified');
+    assert.ok(took < 1200, 'stopped at the budget, not after every hop: ' + took + ' ms');
+    assert.ok(/no final answer within 0\.7 s after \d+ redirects|timed out/.test(r.reason), r.reason);
+    assert.ok(r.redirects.length >= 1 && r.redirects.length < 8, String(r.redirects.length));
+    // With enough budget the same chain is followed to the page.
+    return fetcherLib.createFetcher({ bases: bases, resolve: localResolve, allowPrivate: true, allowPorts: [PORT],
+      limits: { headersMs: 600, totalMs: 1200, walkMs: 5000, maxHtmlBytes: 2000 } }).fetchPage(at('/slowhop/2'));
+  }).then(function (r) {
+    assert.strictEqual(r.verdict, 'ok');
+    assert.strictEqual(r.redirects.length, 3);
   });
 });
 
@@ -486,6 +512,20 @@ test('27. CORS: own origins and the preview pattern pass; others are refused, re
     assert.strictEqual(rs[4].status, 403);
     assert.strictEqual(rs[4].json.token, undefined);
     assert.strictEqual(rs[5].status, 204, 'the preflight passes so the refusal can be read');
+  });
+});
+
+test('27a. link-status answers within its batch budget: links not reached in time come back as not checked', function () {
+  var a = handlers.createApp({ env: ENV, sites: sites, fetcher: fetcher, failDelayMs: 0, linkBatchMs: 400 });
+  var t0 = Date.now();
+  return signIn(a).then(function (h) {
+    return call(a, 'POST', '/api/link-status', { urls: [at('/page'), at('/slow')] }, h);
+  }).then(function (r) {
+    assert.ok(Date.now() - t0 < 1000, 'answered at the budget: ' + (Date.now() - t0) + ' ms');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.results[0].verdict, 'ok');
+    assert.strictEqual(r.json.results[1].verdict, 'unverified');
+    assert.ok(/ran out of time/.test(r.json.results[1].reason), r.json.results[1].reason);
   });
 });
 

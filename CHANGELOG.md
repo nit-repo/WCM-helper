@@ -3,6 +3,14 @@
 What changed in WCM Helper, newest first. Each entry is one merged pull request; the build string is what the sidebar shows under the wordmark.
 
 
+
+## 2026-12-14a — The backend always answers in time; Macao on kone.com/en-mo
+
+- **Each page fetch gets one 40-second budget across all its redirects.** Before, each hop had its own 15-second limit with up to 10 hops, so a slow site that redirected a few times could run past Vercel's 60-second limit. Vercel then stopped the backend, and its reply carried no CORS header, so the crawl could only show "the backend did not answer". Now the row says what happened, for example "no final answer within 40 s after 3 redirects".
+- **Link checks answer within 45 seconds per batch.** Links not reached in time come back as "not checked", rather than the whole batch getting no reply.
+- **The browser says when Vercel's time limit cut a request off,** instead of suggesting the backend is down or misconfigured.
+- **Macao (EN) is now `kone.com/en-mo`,** the new English site, so its pages have a market. Macao (ZH) stays at `kone.hk/zh/macao/` until it moves.
+
 ## 2026-12-11a — Every market on the country selector
 
 From the KONE GB country selector, compared with Crawl sites.
